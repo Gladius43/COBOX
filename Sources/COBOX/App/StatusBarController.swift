@@ -8,12 +8,11 @@ import SwiftUI
 /// menu bar extra label observing changes to an application delegate.
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
-    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private weak var controller: Controller?
     private var observation: AnyCancellable?
     private var lastState: TimeBoxConnectionState?
-    private var lastTitle: String?
     private let logger = Logger(subsystem: "local.cobox.timebox", category: "status")
 
     init(controller: Controller) {
@@ -23,8 +22,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if let button = statusItem.button {
             button.target = self
             button.action = #selector(togglePopover)
-            button.imagePosition = .imageLeft
-            button.imageHugsTitle = true
+            button.imagePosition = .imageOnly
+            button.title = ""
             button.imageScaling = .scaleNone
         }
         popover.behavior = .transient
@@ -44,29 +43,19 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let state = TimeBoxConnectionState(connected: controller.connected,
                                            connecting: controller.isConnecting,
                                            paused: controller.paused)
-        let title = controller.menuBatteryLabel
-        guard state != lastState || title != lastTitle else { return }
+        guard state != lastState else { return }
 
-        if state != lastState {
-            button.image = TimeBoxMenuIcon.image(for: state)
-        }
-        if title != lastTitle {
-            button.imagePosition = title.isEmpty ? .imageOnly : .imageLeft
-            button.attributedTitle = NSAttributedString(
-                string: title,
-                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize,
-                                                                     weight: .regular)]
-            )
-        }
-        let batteryDescription = title.isEmpty ? state.title :
-            state.title + ". " + T("TimeBox battery remaining") + " " + title
-        button.toolTip = batteryDescription
-        button.setAccessibilityLabel(batteryDescription)
+        button.image = TimeBoxMenuIcon.image(for: state)
+        button.attributedTitle = NSAttributedString(string: "")
+        button.imagePosition = .imageOnly
+        button.toolTip = state.title
+        button.setAccessibilityLabel(state.title)
         lastState = state
-        lastTitle = title
 
-        let labelMatches = button.attributedTitle.string == title
-        logger.notice("status item updated state=\(String(describing: state), privacy: .public) batteryVisible=\(!title.isEmpty, privacy: .public) labelMatches=\(labelMatches, privacy: .public)")
+        // NSStatusBarButton may normalize imagePosition on some macOS builds.
+        // An empty title and an assigned image ensure the item has no text.
+        let iconOnly = button.attributedTitle.string.isEmpty && button.image != nil
+        logger.notice("status item updated state=\(String(describing: state), privacy: .public) iconOnly=\(iconOnly, privacy: .public)")
     }
 
     @objc private func togglePopover() {

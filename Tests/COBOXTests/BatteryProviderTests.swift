@@ -18,21 +18,21 @@ final class BatteryProviderTests: XCTestCase {
         try PropertyListSerialization.data(fromPropertyList: root, format: .xml, options: 0)
     }
 
-    func testOriginalAccessoryWithoutChargingIndicatorHasUnknownPower() throws {
-        XCTAssertEqual(BatteryProvider.parse(try document(source())), BatterySnapshot(percent: 100, power: .unknown))
+    func testOriginalAccessoryWithoutChargingIndicatorHasBatteryLevel() throws {
+        XCTAssertEqual(BatteryProvider.parse(try document(source())), BatterySnapshot(percent: 100))
     }
 
-    func testSeparateBatteryAndPowerValues() throws {
+    func testBatteryLevelIndependentOfPowerSource() throws {
         XCTAssertEqual(BatteryProvider.parse(try document(source(current: 3, maximum: 4, charging: false))),
-                       BatterySnapshot(percent: 75, power: .battery))
+                       BatterySnapshot(percent: 75))
         XCTAssertEqual(BatteryProvider.parse(try document(source(state: "AC Power"))),
-                       BatterySnapshot(percent: 100, power: .external))
+                       BatterySnapshot(percent: 100))
         XCTAssertEqual(BatteryProvider.parse(try document(source(current: 3, maximum: 4, charging: true))),
-                       BatterySnapshot(percent: 75, power: .external))
+                       BatterySnapshot(percent: 75))
         XCTAssertEqual(BatteryProvider.parse(try document(source(charging: 1))),
-                       BatterySnapshot(percent: 100, power: .unknown))
+                       BatterySnapshot(percent: 100))
         XCTAssertEqual(BatteryProvider.parse(try document(source(state: "Unknown", charging: false))),
-                       BatterySnapshot(percent: 100, power: .unknown))
+                       BatterySnapshot(percent: 100))
     }
 
     func testConcatenatedDocumentsIgnoreOtherDevices() throws {
@@ -40,7 +40,7 @@ final class BatteryProviderTests: XCTestCase {
         data.append(try document(source(name: "TimeBox", current: 60, charging: false)))
         data.append(try document(source(name: "TimeBox-audio", transport: "USB", state: "AC Power")))
         data.append(try document(source(name: "TimeBox-audio", type: "InternalBattery", state: "AC Power")))
-        XCTAssertEqual(BatteryProvider.parse(data), BatterySnapshot(percent: 60, power: .battery))
+        XCTAssertEqual(BatteryProvider.parse(data), BatterySnapshot(percent: 60))
     }
 
     func testRequiresUniqueExactNameAndTransport() throws {
@@ -52,15 +52,15 @@ final class BatteryProviderTests: XCTestCase {
         XCTAssertEqual(BatteryProvider.parse(data), .unknown)
     }
 
-    func testInvalidCapacityDoesNotInvalidateKnownExternalPower() throws {
+    func testRejectsInvalidCapacity() throws {
         let invalid: [[String: Any]] = [source(current: 101, state: "AC Power"), source(current: -1, state: "AC Power"),
                                        source(current: true, state: "AC Power"), source(current: 19.25, state: "AC Power"),
                                        source(current: "20", state: "AC Power"), source(maximum: 0, state: "AC Power")]
         for value in invalid {
-            XCTAssertEqual(BatteryProvider.parse(try document(value)), BatterySnapshot(percent: nil, power: .external))
+            XCTAssertEqual(BatteryProvider.parse(try document(value)), BatterySnapshot(percent: nil))
         }
         XCTAssertEqual(BatteryProvider.parse(try document(source(current: 0, charging: false))),
-                       BatterySnapshot(percent: 0, power: .battery))
+                       BatterySnapshot(percent: 0))
     }
 
     func testRejectsInvalidOrTruncatedOutput() throws {

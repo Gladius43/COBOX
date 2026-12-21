@@ -6,9 +6,7 @@
 "Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically." = "Додайте команду COBOX Weather і дозвольте їй отримати прогноз. COBOX автоматично повторить спробу.";
 "Allow COBOX in Login Items in System Settings." = "Дозвольте COBOX у розділі об’єктів входу в Системних параметрах.";
 "Apple Weather did not return a forecast for the next hour." = "Apple не повернула прогноз на наступну годину.";
-"Automatic" = "Автоматично";
 "Back" = "Назад";
-"Battery power" = "Від акумулятора";
 "Bluetooth Settings" = "Налаштування Bluetooth";
 "Bluetooth write failed" = "Помилка запису Bluetooth";
 "Brightness for drawings, weather, the timer and Codex" = "Яскравість малюнків, прогнозу, таймера й цифр Codex";
@@ -43,7 +41,6 @@
 "First, review and add the COBOX Weather shortcut. COBOX runs it every 15 minutes." = "Спершу перевірте й додайте COBOX Weather. Застосунок запускатиме цю швидку команду кожні 15 хв.";
 "Fog" = "Туман";
 "Heart" = "Серце";
-"If TimeBox does not report its power source, choose USB or battery manually." = "Якщо TimeBox не повідомляє джерело живлення, виберіть USB або акумулятор вручну.";
 "If another device is using TimeBox, disconnect it there. If needed, restart the speaker." = "Якщо TimeBox зайнятий іншим пристроєм, від’єднайте його там. За потреби перезапустіть колонку.";
 "In System Settings → Bluetooth, connect TimeBox-audio." = "У Системних параметрах → Bluetooth під’єднайте TimeBox-audio.";
 "Keep sound off TimeBox" = "Залишати звук на іншому пристрої";
@@ -61,7 +58,6 @@
 "Pause display" = "Призупинити показ";
 "Paused" = "Пауза";
 "Pixel art" = "Малюнок";
-"Power source" = "Живлення";
 "Quit" = "Вийти";
 "Rain" = "Дощ";
 "Resets on %@" = "Ліміт поновиться %@";
@@ -76,7 +72,6 @@
 "The weather shortcut did not respond within 35 seconds. Check its permissions." = "Команда погоди не відповіла за 35 с. Перевірте її дозволи.";
 "Thunderstorm" = "Гроза";
 "TimeBox battery" = "Заряд TimeBox";
-"TimeBox battery remaining" = "Залишок заряду TimeBox";
 "TimeBox channel error" = "Помилка каналу TimeBox";
 "TimeBox channel unavailable" = "Канал TimeBox недоступний";
 "TimeBox clock · 24-hour format" = "Вбудований годинник TimeBox, 24 год";
@@ -93,7 +88,6 @@
 "Try again" = "Повторити";
 "Turn off" = "Вимкнути";
 "Turn on Bluetooth on your Mac" = "Увімкніть Bluetooth на Mac";
-"USB power" = "Від USB";
 "Undo last edit" = "Скасувати останню дію";
 "Unknown conditions" = "Невідомі погодні умови";
 "Wake or turn on TimeBox. Connect its USB power if the battery is low." = "Розбудіть або ввімкніть TimeBox кнопкою живлення. Якщо акумулятор розрядився, під’єднайте USB-живлення.";

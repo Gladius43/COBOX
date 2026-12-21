@@ -83,24 +83,12 @@ enum BatteryProvider {
         }
 
         guard let source = matches.first else { return .unknown }
-        let state = source["Power Source State"] as? String
-        let charging = boolean(source["Is Charging"])
-        let power: BatterySnapshot.Power
-        if state == "AC Power" || charging == true { power = .external }
-        else if state == "Battery Power", charging == false { power = .battery }
-        else { power = .unknown }
-
         var percent: Int?
         if let current = capacity(source["Current Capacity"]), let maximum = capacity(source["Max Capacity"]),
            maximum > 0, current >= 0, current <= maximum {
             percent = Int((current / maximum * 100).rounded())
         }
-        return BatterySnapshot(percent: percent, power: power)
-    }
-
-    private static func boolean(_ value: Any?) -> Bool? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
-        return number.boolValue
+        return BatterySnapshot(percent: percent)
     }
 
     private static func capacity(_ value: Any?) -> Double? {

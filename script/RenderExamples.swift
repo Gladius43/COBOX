@@ -8,7 +8,6 @@ extension Controller {
     func openBluetoothSettings() {}
     func setLoginEnabled(_ enabled: Bool) {}
     func setAudioProtection(_ enabled: Bool) {}
-    func setBatteryPowerPreference(_ preference: BatteryPowerPreference) {}
     func openLoginSettings() {}
     func select(_ choice: Display) {}
     func dim(_ value: Int) {}
@@ -29,8 +28,7 @@ struct RenderExamples {
         let controller = Controller()
         controller.now = now
         controller.connected = true
-        controller.batterySnapshot = BatterySnapshot(percent: 85, power: .unknown)
-        controller.batteryPowerPreference = .automatic
+        controller.batterySnapshot = BatterySnapshot(percent: 85)
         controller.loginEnabled = true
         controller.mode = .cycle
         controller.page = .weekly
@@ -73,20 +71,16 @@ struct RenderExamples {
     }
 
     private static func statusRow(dark: Bool) -> some View {
-        let examples: [(TimeBoxConnectionState, String, String)] = [
-            (.connected, "Battery", "85%"), (.connected, "USB power", ""),
-            (.connecting, "Connecting", ""), (.offline, "Offline", ""), (.paused, "Paused", "")
+        let examples: [(TimeBoxConnectionState, String)] = [
+            (.connected, "Connected"), (.connecting, "Connecting"),
+            (.offline, "Offline"), (.paused, "Paused")
         ]
         return HStack(spacing: 12) {
             ForEach(examples.indices, id: \.self) { index in
-                let (state, title, label) = examples[index]
+                let (state, title) = examples[index]
                 VStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(nsImage: TimeBoxMenuIcon.image(for: state))
-                            .renderingMode(.template)
-                        if !label.isEmpty { Text(label).monospacedDigit() }
-                    }
-                    .font(.system(size: 14, weight: .medium))
+                    Image(nsImage: TimeBoxMenuIcon.image(for: state))
+                        .renderingMode(.template)
                     Text(title).font(.caption)
                 }
                 .frame(width: 90)

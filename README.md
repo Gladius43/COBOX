@@ -2,7 +2,7 @@
 
 <img src="docs/app-icon.png" width="120" align="right" alt="COBOX app icon, inspired by the original red TimeBox speaker">
 
-**See your remaining weekly Codex allowance on the original Divoom TimeBox.** COBOX is a native macOS menu bar app for the 11 × 11 Bluetooth speaker. The Codex percentage is available in the menu while you switch the LEDs to a forecast, clock, room thermometer, focus timer or pixel drawing. The compact menu bar shows the TimeBox connection state and, when operating on battery power, its reported charge.
+**See your remaining weekly Codex allowance on the original Divoom TimeBox.** COBOX is a native macOS menu bar app for the 11 × 11 Bluetooth speaker. The Codex percentage is available in the menu while you switch the LEDs to a forecast, clock, room thermometer, focus timer or pixel drawing. The compact menu bar shows only the TimeBox connection icon. Open the menu for the reported battery level.
 
 <p align="center"><img src="docs/led.png" width="656" alt="Three 11 by 11 frames showing 73 percent remaining, rain and 8 degrees Celsius, and a yellow smile"></p>
 
@@ -19,9 +19,9 @@ The original TimeBox has 121 LEDs. Two large digits leave room for a bar at the 
 
 COBOX uses SwiftUI, AppKit and IOBluetooth. The Swift package has no third-party dependencies. The app runs in the menu bar, with no Dock icon. The interface follows the preferred macOS language, with English and Ukrainian translations.
 
-<p align="center"><img src="docs/menu-status.png" width="530" alt="TimeBox menu bar examples for battery operation, USB power, connecting, offline and paused states, in light and dark appearance"></p>
+<p align="center"><img src="docs/menu-status.png" width="530" alt="TimeBox menu bar icons for connected, connecting, offline and paused states in light and dark appearance"></p>
 
-The menu bar icon uses a small TimeBox silhouette with a lit matrix, three dots, a slash or pause bars to indicate the connection state. When the speaker reports battery operation, its charge percentage appears beside the icon. On USB power, only the icon appears. COBOX reads the accessory power information reported by macOS. Some original TimeBox units report a level without a reliable charging flag. In that case the icon stays compact, the reported level remains visible inside the menu, and **Power source** lets you select USB or battery manually. The manual selection applies only when power state is unknown.
+The menu bar icon uses a small TimeBox silhouette with a lit matrix, three dots, a slash or pause bars to indicate the connection state. COBOX reads the accessory battery level reported by macOS and displays it inside the menu. If a valid level is unavailable, the menu indicates that the battery level is unknown.
 
 ## Build and run
 
@@ -43,7 +43,7 @@ The build script creates a locally signed bundle. After copying the app to Appli
 ## Display modes
 
 <p align="center">
-  <img src="docs/menu.png" width="365" alt="English COBOX menu showing a weekly quota, the reset date, six display choices and the forecast">
+  <img src="docs/menu.png" width="365" alt="English COBOX menu showing the accessory battery level, weekly quota, reset date, six display choices and forecast">
   <img src="docs/editor.png" width="365" alt="The COBOX pixel editor with preset designs and a color palette">
 </p>
 

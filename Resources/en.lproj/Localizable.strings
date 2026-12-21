@@ -6,9 +6,7 @@
 "Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically." = "Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically.";
 "Allow COBOX in Login Items in System Settings." = "Allow COBOX in Login Items in System Settings.";
 "Apple Weather did not return a forecast for the next hour." = "Apple Weather did not return a forecast for the next hour.";
-"Automatic" = "Automatic";
 "Back" = "Back";
-"Battery power" = "Battery power";
 "Bluetooth Settings" = "Bluetooth Settings";
 "Bluetooth write failed" = "Bluetooth write failed";
 "Brightness for drawings, weather, the timer and Codex" = "Brightness for drawings, weather, the timer and Codex";
@@ -43,7 +41,6 @@
 "First, review and add the COBOX Weather shortcut. COBOX runs it every 15 minutes." = "First, review and add the COBOX Weather shortcut. COBOX runs it every 15 minutes.";
 "Fog" = "Fog";
 "Heart" = "Heart";
-"If TimeBox does not report its power source, choose USB or battery manually." = "If TimeBox does not report its power source, choose USB or battery manually.";
 "If another device is using TimeBox, disconnect it there. If needed, restart the speaker." = "If another device is using TimeBox, disconnect it there. If needed, restart the speaker.";
 "In System Settings → Bluetooth, connect TimeBox-audio." = "In System Settings → Bluetooth, connect TimeBox-audio.";
 "Keep sound off TimeBox" = "Keep sound off TimeBox";
@@ -61,7 +58,6 @@
 "Pause display" = "Pause display";
 "Paused" = "Paused";
 "Pixel art" = "Pixel art";
-"Power source" = "Power source";
 "Quit" = "Quit";
 "Rain" = "Rain";
 "Resets on %@" = "Resets on %@";
@@ -76,7 +72,6 @@
 "The weather shortcut did not respond within 35 seconds. Check its permissions." = "The weather shortcut did not respond within 35 seconds. Check its permissions.";
 "Thunderstorm" = "Thunderstorm";
 "TimeBox battery" = "TimeBox battery";
-"TimeBox battery remaining" = "TimeBox battery remaining";
 "TimeBox channel error" = "TimeBox channel error";
 "TimeBox channel unavailable" = "TimeBox channel unavailable";
 "TimeBox clock · 24-hour format" = "TimeBox clock · 24-hour format";
@@ -93,7 +88,6 @@
 "Try again" = "Try again";
 "Turn off" = "Turn off";
 "Turn on Bluetooth on your Mac" = "Turn on Bluetooth on your Mac";
-"USB power" = "USB power";
 "Undo last edit" = "Undo last edit";
 "Unknown conditions" = "Unknown conditions";
 "Wake or turn on TimeBox. Connect its USB power if the battery is low." = "Wake or turn on TimeBox. Connect its USB power if the battery is low.";
