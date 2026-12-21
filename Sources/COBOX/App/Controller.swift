@@ -6,6 +6,9 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     private let link = BoxLink()
     private let logger = Logger(subsystem: "local.cobox.timebox", category: "refresh")
     private let prefs = UserDefaults.standard
+    private let connectionGuide = ConnectionGuideWindow()
+    private var offlineNotice = OfflineNotice()
+    private var nextLoginStatus = Date.distantPast
     private var timer: Timer?
     private var asleep = false
     private var nextQuota = Date.distantPast, nextWeather = Date.distantPast
@@ -17,6 +20,10 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var page = Display.weekly
     @Published private(set) var status = T("Looking for TimeBox…")
     @Published private(set) var connected = false
+    @Published private(set) var isConnecting = false
+    @Published private(set) var loginEnabled = false
+    @Published private(set) var loginNeedsApproval = false
+    @Published private(set) var loginError: String?
     @Published private(set) var snapshot: QuotaSnapshot?
     @Published private(set) var quotaError: String?
     @Published private(set) var refreshing = false
@@ -58,13 +65,32 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        if let saved = prefs.string(forKey: "mode").flatMap(Display.init), saved != .focus { mode = saved }
         if let value = prefs.object(forKey: "brightness") as? Int { brightness = min(100, max(10,value)) }
         if let raw = prefs.array(forKey: "pixels") as? [Int], let p = Frame(saved: raw) { picture = p }
         weatherEnabled = prefs.bool(forKey: "weatherEnabled")
         paused = prefs.bool(forKey: "paused")
-        link.report = { [weak self] message, ok in self?.status = message; self?.connected = ok }
+        let session = SessionPreferences.load(from: prefs, at: Date(), weatherEnabled: weatherEnabled)
+        mode = session.mode
+        focusUntil = session.focusUntil
+        duration = session.duration
+        SessionPreferences.save(mode: mode, focusUntil: focusUntil, duration: duration, to: prefs)
+        logger.notice("Restored display mode: \(self.mode.rawValue, privacy: .public)")
+        link.report = { [weak self] message, ok in
+            guard let self else { return }
+            self.status = message
+            self.connected = ok
+            if ok {
+                self.offlineNotice.reset()
+                self.connectionGuide.hide()
+            }
+        }
+        link.connecting = { [weak self] in self?.isConnecting = $0 }
         if paused { status = T("Display updates paused") }
+        if CommandLine.arguments.contains("--enable-login-item") {
+            setLoginEnabled(true)
+        } else {
+            updateLoginStatus()
+        }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
@@ -76,10 +102,13 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
         weatherTask?.cancel()
+        connectionGuide.hide()
         if !paused { link.restoreClock() }
     }
     @objc private func sleep() {
         asleep = true
+        offlineNotice.reset()
+        connectionGuide.hide()
         if !paused { link.restoreClock() }
     }
     @objc private func wake() {
@@ -92,17 +121,56 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @objc private func tick() {
         guard !asleep else { return }
         now = Date()
+        if now >= nextLoginStatus { updateLoginStatus() }
         if now >= nextQuota { refreshQuota() }
         if weatherEnabled, now >= nextWeather, !loadingWeather { refreshWeather() }
         if let until = focusUntil, now.timeIntervalSince(until) >= 12 { select(.weekly); return }
         render()
         if !paused { link.maintain() }
+        if offlineNotice.shouldPresent(at: now, connected: connected, paused: paused) {
+            connectionGuide.show(controller: self)
+            logger.notice("TimeBox offline guide presented")
+        }
+    }
+
+    func retryConnection() {
+        guard !paused, !asleep else { return }
+        render(force: true)
+        link.maintain(manual: true)
+    }
+
+    func openBluetoothSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func setLoginEnabled(_ enabled: Bool) {
+        do {
+            try LoginItem.setEnabled(enabled)
+            loginError = nil
+        } catch {
+            loginError = error.localizedDescription
+            logger.error("Login item registration failed")
+        }
+        updateLoginStatus()
+        logger.notice("Login item status: \(LoginItem.status.rawValue, privacy: .public)")
+    }
+
+    func openLoginSettings() {
+        LoginItem.openSettings()
+    }
+
+    private func updateLoginStatus() {
+        loginEnabled = LoginItem.enabled
+        loginNeedsApproval = LoginItem.needsApproval
+        nextLoginStatus = Date().addingTimeInterval(10)
     }
 
     func refresh() {
         refreshQuota()
         refreshWeather()
-        if !paused { link.maintain(manual: true); render(force: true) }
+        retryConnection()
     }
 
     private func refreshQuota() {
@@ -173,7 +241,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         mode = choice
         if mode != .focus { focusUntil = nil }
         if mode == .weather && currentWeather == nil { refreshWeather() }
-        prefs.set((choice == .focus ? Display.weekly : choice).rawValue, forKey: "mode")
+        SessionPreferences.save(mode: mode, focusUntil: focusUntil, duration: duration, to: prefs)
         render(force: true)
     }
 
@@ -203,8 +271,14 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     func toggleOutput() {
         paused.toggle()
         prefs.set(paused, forKey: "paused")
-        if paused { link.restoreClock(); status = T("Display updates paused") }
-        else { render(force: true); link.maintain(manual: true) }
+        offlineNotice.reset()
+        if paused {
+            connectionGuide.hide()
+            link.restoreClock()
+            status = T("Display updates paused")
+        } else {
+            retryConnection()
+        }
     }
     private func render(force: Bool = false) {
         let active = mode == .cycle ? Display.cyclePage(seconds: now.timeIntervalSince(cycleStart), weather: currentWeather != nil) : mode

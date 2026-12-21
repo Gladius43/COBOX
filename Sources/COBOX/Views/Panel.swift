@@ -25,6 +25,9 @@ struct Panel: View {
                     .buttonStyle(.plain).disabled(c.refreshing)
                     .help(T("Refresh data and resend to TimeBox")).keyboardShortcut("r")
             }
+            if !c.connected && !c.paused {
+                ConnectionHelp(controller: c)
+            }
             HStack(spacing: 17) {
                 if let frame = c.frame {
                     PixelView(frame: frame, side: 99)
@@ -108,6 +111,8 @@ struct Panel: View {
             }.controlSize(.small)
             Divider()
             WeatherRow(controller: c)
+            Divider()
+            LoginItemRow(controller: c)
             Divider()
             HStack {
                 Button { c.toggleOutput() } label: {

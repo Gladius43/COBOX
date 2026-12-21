@@ -9,7 +9,7 @@ trap 'rm -r "$tmp"' EXIT
 # application lifecycle, preference storage, timers or Bluetooth connection.
 sed -e '/^    func applicationDidFinishLaunching/,$d' \
     -e 's/, NSApplicationDelegate,/,/' \
-    -e '/private let link =/d' -e '/private let prefs =/d' \
+    -e '/private let link =/d' -e '/private let prefs =/d' -e '/private let connectionGuide =/d' \
     -e 's/@Published private(set)/@Published/' \
     -e 's/private var weatherFetched/var weatherFetched/' \
     Sources/COBOX/App/Controller.swift > "$tmp/Controller.swift"

@@ -32,7 +32,7 @@ swift test
 3. If macOS asks for Bluetooth access, allow it for COBOX. Click the grid and percentage in the menu bar. Choose **Codex** for a continuous reading.
 4. To keep the app, quit it from the menu and copy `dist/COBOX.app` to your Applications folder. Launch that copy. Keep only one instance running.
 
-The build script creates a locally signed bundle. It does not install a login item. Use `./script/build_and_run.sh --build` to build without launching. Quit any installed copy before using the project run script.
+The build script creates a locally signed bundle. After copying the app to Applications, enable **Open at login** in the menu to start COBOX automatically when you sign in to macOS. If macOS requests approval, use **Open Login Items** to allow COBOX. The toggle uses Apple's [ServiceManagement API](https://developer.apple.com/documentation/servicemanagement/smappservice). Use `./script/build_and_run.sh --build` to build without launching. Quit any installed copy before using the project run script.
 
 ## Display modes
 
@@ -50,10 +50,18 @@ The build script creates a locally signed bundle. It does not install a login it
 | Weather | A weather symbol above the temperature in °C. For −10 °C and colder, the minus sign takes priority over the degree mark. |
 | Clock | The built-in 24-hour clock. This switches the view without setting the device time. |
 | Room temp. | The TimeBox’s own temperature sensor in °C. |
-| Timer | Starts at 25 minutes. Choose 5, 15, 25 or 50 minutes to restart. The last minute counts down in seconds. A smile appears at the end, then the weekly quota returns. |
+| Timer | Starts at 25 minutes. Choose 5, 15, 25 or 50 minutes to restart. The last minute counts down in seconds. A smile appears at the end, then the weekly quota returns. If restarted during the countdown, the app restores the saved deadline. |
 | Draw | Draw or erase cells on an 11 × 11 canvas. Try a smile, heart, busy sign or warm light. The latest drawing is kept locally. |
 
-Brightness affects custom frames. For native modes, hold the physical + or − button. Pausing output releases the Bluetooth channel and attempts to restore the clock. The menu can still refresh. Quitting stops updates.
+COBOX remembers the selected mode, pause state, brightness and drawing across launches. Brightness affects custom frames. For native modes, hold the physical + or − button. Pausing output releases the Bluetooth channel and attempts to restore the clock. The menu can still refresh. Quitting stops updates.
+
+## Automatic reconnection
+
+Once the TimeBox is paired, COBOX attempts to open its serial Bluetooth connection at launch and after Mac wake. Failed attempts back off by 15, 30 and 60 seconds. An idle display is confirmed again every minute, so a silent connection failure can be detected. A successful connection restores the chosen mode.
+
+When the speaker remains unavailable for 12 seconds, a small dismissible guide appears. The same steps are available in the menu while TimeBox is offline. Use **Try again** to request an immediate attempt. For a fully powered-off speaker, turn it on first. COBOX releases the connection while display output is paused.
+
+<p align="center"><img src="docs/connection.png" width="382" alt="Offline connection guide with power and Bluetooth troubleshooting steps and retry button"></p>
 
 ## Apple Weather for Kyiv
 
@@ -87,6 +95,6 @@ See [the device notes](docs/timebox.md) for hardware, controls, packet layout an
 
 ## Development
 
-Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources and hourly weather parsing. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
+Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays and offline guidance. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
 
 COBOX is an independent project. Divoom, Apple and OpenAI have not endorsed it. [MIT license](LICENSE).

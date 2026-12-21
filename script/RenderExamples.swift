@@ -5,6 +5,10 @@ import SwiftUI
 // trigger an app action. The preview executable has no application delegate.
 extension Controller {
     func refresh() {}
+    func retryConnection() {}
+    func openBluetoothSettings() {}
+    func setLoginEnabled(_ enabled: Bool) {}
+    func openLoginSettings() {}
     func select(_ choice: Display) {}
     func dim(_ value: Int) {}
     func focus(_ minutes: Int) {}
@@ -24,6 +28,7 @@ struct RenderExamples {
         let controller = Controller()
         controller.now = now
         controller.connected = true
+        controller.loginEnabled = true
         controller.mode = .cycle
         controller.page = .weekly
         controller.weatherEnabled = true
@@ -42,6 +47,12 @@ struct RenderExamples {
             .padding(16)
             .frame(width: 372)
         try writePanel(editor, to: "docs/editor.png")
+        controller.connected = false
+        controller.status = T("TimeBox unavailable")
+        let guide = ConnectionHelp(controller: controller, dismiss: {})
+            .padding(8)
+            .frame(width: 382)
+        try writePanel(guide, to: "docs/connection.png")
 
         let strip = HStack(spacing: 16) {
             PixelView(frame: .quota(73), side: 176)
