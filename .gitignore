@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+dist/
+.DS_Store
+*.shortcut
+*.app/
+*.dSYM/
+*.log
+*.heic
+*.HEIC
+.env
+.env.*
+__pycache__/

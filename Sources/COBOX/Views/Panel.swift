@@ -1,0 +1,121 @@
+import SwiftUI
+
+struct Panel: View {
+    @ObservedObject var controller: Controller
+    @State private var painting = false
+    private var c: Controller { controller }
+
+    var body: some View {
+        Group {
+            if painting { PaintView(controller: c) { painting = false } }
+            else { dashboard }
+        }
+        .padding(16)
+        .frame(width: 372)
+    }
+
+    private var dashboard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 7) {
+                Circle().fill(c.connected ? .green : .orange).frame(width: 8, height: 8)
+                Text(T("COBOX")).font(.system(size: 13, weight: .bold, design: .rounded)).tracking(1.1)
+                Text(c.status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Spacer()
+                Button { c.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.plain).disabled(c.refreshing)
+                    .help(T("Refresh data and resend to TimeBox")).keyboardShortcut("r")
+            }
+            HStack(spacing: 17) {
+                if let frame = c.frame {
+                    PixelView(frame: frame, side: 99)
+                } else {
+                    Image(systemName: c.page.symbol).font(.system(size: 42, weight: .light))
+                        .foregroundStyle(.mint).frame(width: 113, height: 113)
+                        .background(Color.black.opacity(0.87), in: RoundedRectangle(cornerRadius: 12))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(T("Codex · Weekly limit remaining")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(c.barLabel).font(.system(size: 36, weight: .semibold, design: .rounded)).monospacedDigit()
+                    if let reset = c.snapshot?.weekly?.resetsAt {
+                        Text(String(format: T("Resets on %@"), reset.local("d MMM, HH:mm"))).font(.caption)
+                    }
+                    if let updated = c.snapshot?.fetchedAt {
+                        Text(String(format: T("Checked at %@"), updated.local("HH:mm:ss"))).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let short = c.short {
+                        Button(String(format: T("5 hours · %d%% left"), short)) { c.select(.fiveHours) }.buttonStyle(.link)
+                    }
+                }
+            }
+            if let error = c.quotaError {
+                Text(error).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            HStack {
+                Text(T("TimeBox display")).font(.headline)
+                Spacer()
+                if c.mode == .cycle { Text(c.page.name).font(.caption).foregroundStyle(.secondary) }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                ForEach([Display.weekly, .weather, .cycle, .clock, .room, .focus]) { item in
+                    Button {
+                        if item == .focus { if c.mode != .focus { c.focus(25) } }
+                        else { c.select(item) }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: item.symbol)
+                            Text(item.name).lineLimit(1)
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(RoundedRectangle(cornerRadius: 7)
+                            .fill(c.mode == item ? Color.accentColor : Color.primary.opacity(0.065)))
+                        .foregroundStyle(c.mode == item ? Color.white : Color.primary)
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(item == .weather && !c.weatherEnabled)
+                }
+            }
+            if c.mode == .cycle {
+                Text(c.currentWeather == nil
+                     ? T("Showing Codex until the forecast is available")
+                     : T("Every minute · 50 s of Codex and 10 s of weather"))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if c.mode == .focus {
+                HStack {
+                    let sec = c.seconds ?? 0
+                    Text(String(format: "%02d:%02d", sec/60, sec%60)).monospacedDigit().bold()
+                    Spacer()
+                    ForEach([5,15,25,50], id: \.self) { m in
+                        Button(String(format: T("%d min"), m)) { c.focus(m) }.controlSize(.small)
+                    }
+                    Button { c.select(.weekly) } label: { Image(systemName: "stop.fill") }
+                        .controlSize(.small).help(T("Stop timer"))
+                }
+            } else if c.page == .room || c.page == .clock {
+                Text(c.page == .room ? T("TimeBox temperature sensor · °C") : T("TimeBox clock · 24-hour format"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Image(systemName: "sun.min")
+                Slider(value: Binding(get: { Double(c.brightness) }, set: { c.dim(Int($0)) }), in: 10...100, step: 5)
+                    .disabled(c.mode == .clock || c.mode == .room)
+                    .help(T("Brightness for drawings, weather, the timer and Codex"))
+                Image(systemName: "sun.max")
+                Spacer().frame(width: 6)
+                Button { c.select(.art); painting = true } label: {
+                    Label(T("Draw"), systemImage: "paintpalette")
+                }
+            }.controlSize(.small)
+            Divider()
+            WeatherRow(controller: c)
+            Divider()
+            HStack {
+                Button { c.toggleOutput() } label: {
+                    Label(c.paused ? T("Resume display") : T("Pause display"), systemImage: c.paused ? "play" : "pause")
+                }
+                Spacer()
+                Button(T("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+            }.buttonStyle(.plain).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}

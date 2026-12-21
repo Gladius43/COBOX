@@ -1,0 +1,220 @@
+import AppKit
+import OSLog
+
+@MainActor
+final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
+    private let link = BoxLink()
+    private let logger = Logger(subsystem: "local.cobox.timebox", category: "refresh")
+    private let prefs = UserDefaults.standard
+    private var timer: Timer?
+    private var asleep = false
+    private var nextQuota = Date.distantPast, nextWeather = Date.distantPast
+    private var weatherFetched = Date.distantPast
+    private var cycleStart = Date()
+    private var focusUntil: Date?
+    private var duration = 1500
+    @Published private(set) var mode = Display.cycle
+    @Published private(set) var page = Display.weekly
+    @Published private(set) var status = T("Looking for TimeBox…")
+    @Published private(set) var connected = false
+    @Published private(set) var snapshot: QuotaSnapshot?
+    @Published private(set) var quotaError: String?
+    @Published private(set) var refreshing = false
+    @Published private(set) var weatherEnabled = false
+    @Published private(set) var weather: Forecast?
+    @Published private(set) var weatherError: String?
+    @Published private(set) var loadingWeather = false
+    @Published private(set) var now = Date()
+    @Published private(set) var picture = Frame.art(.smile)
+    @Published private(set) var brightness = 70
+    @Published private(set) var paused = false
+    private var weatherTask: Task<Void, Never>?
+    private var paintTask: Task<Void, Never>?
+
+    var weekly: Int? { snapshot?.valid(snapshot?.weekly, at: now) }
+    var short: Int? { snapshot?.valid(snapshot?.fiveHour, at: now) }
+    var barLabel: String { weekly.map { "\($0)%" } ?? "–%" }
+    var seconds: Int? { focusUntil.map { max(0, Int(ceil($0.timeIntervalSince(now)))) } }
+    var currentWeather: Forecast? {
+        guard let weather, now.timeIntervalSince(weatherFetched) < 1800 else { return nil }
+        return weather.time == WeatherProvider.nextHour(after: now) ? weather : nil
+    }
+
+    var frame: Frame? {
+        switch page {
+        case .weekly: return .quota(weekly)
+        case .fiveHours: return .quota(short)
+        case .art: return picture
+        case .weather: return currentWeather.map(Frame.weather) ?? .unavailable
+        case .focus:
+            guard let seconds else { return .unavailable }
+            if seconds == 0 { return .art(.smile) }
+            let number = seconds <= 60 ? seconds : (seconds + 59) / 60
+            return .number(number, color: seconds <= 60 ? 0xFC3 : 0x83F,
+                           fraction: Double(seconds) / Double(duration))
+        case .clock, .room, .cycle: return nil
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        if let saved = prefs.string(forKey: "mode").flatMap(Display.init), saved != .focus { mode = saved }
+        if let value = prefs.object(forKey: "brightness") as? Int { brightness = min(100, max(10,value)) }
+        if let raw = prefs.array(forKey: "pixels") as? [Int], let p = Frame(saved: raw) { picture = p }
+        weatherEnabled = prefs.bool(forKey: "weatherEnabled")
+        paused = prefs.bool(forKey: "paused")
+        link.report = { [weak self] message, ok in self?.status = message; self?.connected = ok }
+        if paused { status = T("Display updates paused") }
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
+        center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
+        tick()
+        timer = Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        timer?.tolerance = 0.15
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        timer?.invalidate()
+        weatherTask?.cancel()
+        if !paused { link.restoreClock() }
+    }
+    @objc private func sleep() {
+        asleep = true
+        if !paused { link.restoreClock() }
+    }
+    @objc private func wake() {
+        asleep = false
+        nextQuota = .distantPast
+        nextWeather = .distantPast
+        tick()
+    }
+
+    @objc private func tick() {
+        guard !asleep else { return }
+        now = Date()
+        if now >= nextQuota { refreshQuota() }
+        if weatherEnabled, now >= nextWeather, !loadingWeather { refreshWeather() }
+        if let until = focusUntil, now.timeIntervalSince(until) >= 12 { select(.weekly); return }
+        render()
+        if !paused { link.maintain() }
+    }
+
+    func refresh() {
+        refreshQuota()
+        refreshWeather()
+        if !paused { link.maintain(manual: true); render(force: true) }
+    }
+
+    private func refreshQuota() {
+        guard !refreshing else { return }
+        refreshing = true
+        nextQuota = Date().addingTimeInterval(60)
+        Task {
+            defer { refreshing = false }
+            do {
+                let result = try await QuotaProvider.read()
+                now = Date()
+                snapshot = result
+                quotaError = result.weekly == nil ? T("Codex did not return a weekly limit.") : nil
+                if let reset = result.weekly?.resetsAt, reset > now {
+                    nextQuota = min(nextQuota, reset.addingTimeInterval(1))
+                }
+                logger.notice("Codex read succeeded, weekly=\(result.weekly != nil, privacy: .public)")
+            } catch {
+                quotaError = error.localizedDescription
+                logger.error("Codex read failed")
+            }
+            render()
+        }
+    }
+
+    func toggleWeather() {
+        weatherEnabled.toggle()
+        prefs.set(weatherEnabled, forKey: "weatherEnabled")
+        if weatherEnabled {
+            refreshWeather()
+        } else {
+            weatherTask?.cancel()
+            weather = nil
+            weatherError = nil
+            loadingWeather = false
+            if mode == .weather { select(.weekly) }
+            render()
+        }
+    }
+
+    private func refreshWeather() {
+        guard weatherEnabled, !loadingWeather else { return }
+        loadingWeather = true
+        weatherTask = Task {
+            do {
+                let result = try await WeatherProvider.forecast()
+                guard !Task.isCancelled else { return }
+                weatherFetched = Date()
+                now = weatherFetched
+                weather = result
+                weatherError = nil
+                let hour = floor(now.timeIntervalSince1970 / 3600)
+                nextWeather = min(now.addingTimeInterval(900), Date(timeIntervalSince1970: (hour+1)*3600+1))
+                logger.notice("Weather read succeeded")
+            } catch {
+                guard !Task.isCancelled else { return }
+                weatherError = error.localizedDescription
+                nextWeather = Date().addingTimeInterval(900)
+            }
+            loadingWeather = false
+            render()
+        }
+    }
+
+    func select(_ choice: Display) {
+        now = Date()
+        cycleStart = now
+        mode = choice
+        if mode != .focus { focusUntil = nil }
+        if mode == .weather && currentWeather == nil { refreshWeather() }
+        prefs.set((choice == .focus ? Display.weekly : choice).rawValue, forKey: "mode")
+        render(force: true)
+    }
+
+    func focus(_ minutes: Int) {
+        duration = minutes * 60
+        focusUntil = Date().addingTimeInterval(Double(duration))
+        select(.focus)
+    }
+
+    func updateArt(_ new: Frame) {
+        picture = new
+        prefs.set(new.pixels.map(Int.init), forKey: "pixels")
+        if mode != .art { select(.art) } else { debounce() }
+    }
+    func dim(_ value: Int) {
+        brightness = min(100, max(10,value))
+        prefs.set(brightness, forKey: "brightness")
+        debounce()
+    }
+    private func debounce() {
+        paintTask?.cancel()
+        paintTask = Task {
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            if !Task.isCancelled { render() }
+        }
+    }
+    func toggleOutput() {
+        paused.toggle()
+        prefs.set(paused, forKey: "paused")
+        if paused { link.restoreClock(); status = T("Display updates paused") }
+        else { render(force: true); link.maintain(manual: true) }
+    }
+    private func render(force: Bool = false) {
+        let active = mode == .cycle ? Display.cyclePage(seconds: now.timeIntervalSince(cycleStart), weather: currentWeather != nil) : mode
+        if page != active { page = active }
+        guard !paused, !asleep else { return }
+        if page == .weekly && snapshot == nil && quotaError == nil { return }
+        if let frame {
+            link.show(frame.dimmed(brightness).command, force: force)
+        } else {
+            link.show(page == .room ? Timebox.temperature : Timebox.clock, force: force)
+        }
+    }
+}
