@@ -2,7 +2,7 @@
 
 <img src="docs/app-icon.png" width="120" align="right" alt="COBOX app icon, inspired by the original red TimeBox speaker">
 
-**See your remaining weekly Codex allowance on the original Divoom TimeBox.** COBOX is a native macOS menu bar app for the 11 × 11 Bluetooth speaker. The same percentage stays in the menu bar while you switch the LEDs to a forecast, clock, room thermometer, focus timer or pixel drawing.
+**See your remaining weekly Codex allowance on the original Divoom TimeBox.** COBOX is a native macOS menu bar app for the 11 × 11 Bluetooth speaker. The Codex percentage is available in the menu while you switch the LEDs to a forecast, clock, room thermometer, focus timer or pixel drawing. The compact menu bar shows the TimeBox connection state and, when operating on battery power, its reported charge.
 
 <p align="center"><img src="docs/led.png" width="656" alt="Three 11 by 11 frames showing 73 percent remaining, rain and 8 degrees Celsius, and a yellow smile"></p>
 
@@ -19,9 +19,9 @@ The original TimeBox has 121 LEDs. Two large digits leave room for a bar at the 
 
 COBOX uses SwiftUI, AppKit and IOBluetooth. The Swift package has no third-party dependencies. The app runs in the menu bar, with no Dock icon. The interface follows the preferred macOS language, with English and Ukrainian translations.
 
-<p align="center"><img src="docs/menu-status.png" width="424" alt="Four TimeBox menu bar icons for connected, connecting, offline and paused states, in light and dark appearance"></p>
+<p align="center"><img src="docs/menu-status.png" width="530" alt="TimeBox menu bar examples for battery operation, USB power, connecting, offline and paused states, in light and dark appearance"></p>
 
-The menu bar icon uses a small TimeBox silhouette with a lit matrix, three dots, a slash or pause bars to indicate the connection state. The percentage stays visible beside it.
+The menu bar icon uses a small TimeBox silhouette with a lit matrix, three dots, a slash or pause bars to indicate the connection state. When the speaker reports battery operation, its charge percentage appears beside the icon. On USB power, only the icon appears. COBOX reads the accessory power information reported by macOS. Some original TimeBox units report a level without a reliable charging flag. In that case the icon stays compact, the reported level remains visible inside the menu, and **Power source** lets you select USB or battery manually. The manual selection applies only when power state is unknown.
 
 ## Build and run
 
@@ -35,7 +35,7 @@ swift test
 ./script/build_and_run.sh --verify
 ```
 
-3. If macOS asks for Bluetooth access, allow it for COBOX. Click the TimeBox icon and percentage in the menu bar. Choose **Codex** for a continuous reading.
+3. If macOS asks for Bluetooth access, allow it for COBOX. Click the TimeBox icon in the menu bar. Choose **Codex** for a continuous reading.
 4. To keep the app, quit it from the menu and copy `dist/COBOX.app` to your Applications folder. Launch that copy. Keep only one instance running.
 
 The build script creates a locally signed bundle. After copying the app to Applications, enable **Open at login** in the menu to start COBOX automatically when you sign in to macOS. If macOS requests approval, use **Open Login Items** to allow COBOX. The toggle uses Apple's [ServiceManagement API](https://developer.apple.com/documentation/servicemanagement/smappservice). Use `./script/build_and_run.sh --build` to build without launching. Quit any installed copy before using the project run script.
@@ -105,6 +105,6 @@ See [the device notes](docs/timebox.md) for hardware, controls, packet layout an
 
 ## Development
 
-Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state and audio output selection. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
+Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state, accessory battery reporting and audio output selection. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
 
 COBOX is an independent project. Divoom, Apple and OpenAI have not endorsed it. [MIT license](LICENSE).

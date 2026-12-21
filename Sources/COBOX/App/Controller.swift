@@ -11,6 +11,9 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     private let connectionGuide = ConnectionGuideWindow()
     private var offlineNotice = OfflineNotice()
     private var nextLoginStatus = Date.distantPast
+    private var nextBatteryCheck = Date.distantPast
+    private var batteryTask: Task<Void, Never>?
+    private var batteryGeneration = 0
     private var timer: Timer?
     private var asleep = false
     private var nextQuota = Date.distantPast, nextWeather = Date.distantPast
@@ -27,6 +30,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var loginNeedsApproval = false
     @Published private(set) var loginError: String?
     @Published private(set) var protectAudioOutput = true
+    @Published private(set) var batterySnapshot: BatterySnapshot = .unknown
+    @Published private(set) var batteryPowerPreference: BatteryPowerPreference = .automatic
     @Published private(set) var snapshot: QuotaSnapshot?
     @Published private(set) var quotaError: String?
     @Published private(set) var refreshing = false
@@ -44,6 +49,9 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     var weekly: Int? { snapshot?.valid(snapshot?.weekly, at: now) }
     var short: Int? { snapshot?.valid(snapshot?.fiveHour, at: now) }
     var barLabel: String { weekly.map { "\($0)%" } ?? "–%" }
+    var menuBatteryLabel: String {
+        connected ? batteryPowerPreference.resolve(batterySnapshot).label : ""
+    }
     var seconds: Int? { focusUntil.map { max(0, Int(ceil($0.timeIntervalSince(now)))) } }
     var currentWeather: Forecast? {
         guard let weather, now.timeIntervalSince(weatherFetched) < 1800 else { return nil }
@@ -73,6 +81,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         weatherEnabled = prefs.bool(forKey: "weatherEnabled")
         paused = prefs.bool(forKey: "paused")
         protectAudioOutput = prefs.object(forKey: "protectAudioOutput") as? Bool ?? true
+        batteryPowerPreference = prefs.string(forKey: "batteryPowerPreference")
+            .flatMap(BatteryPowerPreference.init(rawValue:)) ?? .automatic
         audioGuard.setEnabled(protectAudioOutput)
         let session = SessionPreferences.load(from: prefs, at: Date(), weatherEnabled: weatherEnabled)
         mode = session.mode
@@ -83,10 +93,14 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         link.report = { [weak self] message, ok in
             guard let self else { return }
             self.status = message
+            let previouslyConnected = self.connected
             self.connected = ok
             if ok {
+                if !previouslyConnected { self.nextBatteryCheck = .distantPast }
                 self.offlineNotice.reset()
                 self.connectionGuide.hide()
+            } else if previouslyConnected {
+                self.clearBattery()
             }
         }
         link.connecting = { [weak self] in self?.isConnecting = $0 }
@@ -108,6 +122,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
         audioGuard.stop()
+        clearBattery()
         weatherTask?.cancel()
         connectionGuide.hide()
         if !paused { link.restoreClock() }
@@ -115,6 +130,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @objc private func sleep() {
         asleep = true
         audioGuard.stop()
+        clearBattery()
         offlineNotice.reset()
         connectionGuide.hide()
         if !paused { link.restoreClock() }
@@ -131,6 +147,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         guard !asleep else { return }
         now = Date()
         audioGuard.refresh()
+        if connected, now >= nextBatteryCheck { refreshBattery() }
         if now >= nextLoginStatus { updateLoginStatus() }
         if now >= nextQuota { refreshQuota() }
         if weatherEnabled, now >= nextWeather, !loadingWeather { refreshWeather() }
@@ -165,6 +182,35 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         }
         updateLoginStatus()
         logger.notice("Login item status: \(LoginItem.status.rawValue, privacy: .public)")
+    }
+
+    func setBatteryPowerPreference(_ preference: BatteryPowerPreference) {
+        batteryPowerPreference = preference
+        prefs.set(preference.rawValue, forKey: "batteryPowerPreference")
+    }
+
+    private func refreshBattery() {
+        guard batteryTask == nil else { return }
+        nextBatteryCheck = Date().addingTimeInterval(15)
+        let generation = batteryGeneration
+        batteryTask = Task { [weak self] in
+            let snapshot = await BatteryProvider.read()
+            guard let self, generation == self.batteryGeneration else { return }
+            self.batteryTask = nil
+            guard !Task.isCancelled, self.connected else { return }
+            if snapshot != self.batterySnapshot {
+                self.batterySnapshot = snapshot
+                self.logger.notice("TimeBox battery report, levelAvailable=\(snapshot.percent != nil, privacy: .public), power=\(String(describing: snapshot.power), privacy: .public)")
+            }
+        }
+    }
+
+    private func clearBattery() {
+        batteryGeneration += 1
+        batteryTask?.cancel()
+        batteryTask = nil
+        batterySnapshot = .unknown
+        nextBatteryCheck = .distantPast
     }
 
     func setAudioProtection(_ enabled: Bool) {

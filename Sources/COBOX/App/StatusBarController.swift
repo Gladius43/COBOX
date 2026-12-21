@@ -44,27 +44,29 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let state = TimeBoxConnectionState(connected: controller.connected,
                                            connecting: controller.isConnecting,
                                            paused: controller.paused)
-        let title = controller.barLabel
+        let title = controller.menuBatteryLabel
         guard state != lastState || title != lastTitle else { return }
 
         if state != lastState {
             button.image = TimeBoxMenuIcon.image(for: state)
         }
         if title != lastTitle {
+            button.imagePosition = title.isEmpty ? .imageOnly : .imageLeft
             button.attributedTitle = NSAttributedString(
                 string: title,
                 attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize,
                                                                      weight: .regular)]
             )
         }
-        button.toolTip = state.title
-        button.setAccessibilityLabel(state.title + ". " +
-                                     T("COBOX. Weekly Codex quota remaining") + " " + title)
+        let batteryDescription = title.isEmpty ? state.title :
+            state.title + ". " + T("TimeBox battery remaining") + " " + title
+        button.toolTip = batteryDescription
+        button.setAccessibilityLabel(batteryDescription)
         lastState = state
         lastTitle = title
 
         let labelMatches = button.attributedTitle.string == title
-        logger.notice("status item updated state=\(String(describing: state), privacy: .public) quotaAvailable=\(controller.weekly != nil, privacy: .public) labelMatches=\(labelMatches, privacy: .public)")
+        logger.notice("status item updated state=\(String(describing: state), privacy: .public) batteryVisible=\(!title.isEmpty, privacy: .public) labelMatches=\(labelMatches, privacy: .public)")
     }
 
     @objc private func togglePopover() {

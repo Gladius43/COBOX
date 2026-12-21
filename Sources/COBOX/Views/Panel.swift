@@ -120,6 +120,9 @@ struct Panel: View {
             .controlSize(.small)
             .help(T("Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker."))
             LoginItemRow(controller: c)
+            if c.connected {
+                BatteryRow(controller: c)
+            }
             Divider()
             HStack {
                 Button { c.toggleOutput() } label: {
