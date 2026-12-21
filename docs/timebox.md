@@ -36,6 +36,14 @@ Divoom describes separate audio and light connections for its original companion
 
 Pixels are ordered left to right, top to bottom. Each red, green and blue channel occupies four bits. The earlier channel occupies the low nibble. The last unused nibble is zero. The wire frame contains a little-endian length, command and arguments, and a little-endian 16-bit byte sum. Reserved bytes 01, 02 and 03 are escaped before adding the start and end markers. COBOX waits for a valid response before sending the next frame. Acknowledgment confirms receipt. It cannot detect a failed LED.
 
+## Bluetooth device icon and firmware
+
+The original speaker reports Bluetooth Class of Device `0x240404` (audio/video, wearable headset). macOS consequently displays its generic headphone icon in Bluetooth settings. A loudspeaker class has minor value 5 rather than 1. [Bluetooth Assigned Numbers](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html).
+
+Apple exposes [the remote class of device](https://developer.apple.com/documentation/iobluetooth/iobluetoothdevice/classofdevice) as a read-only property. Apple's model-specific icons and generic audio icons are supplied with the operating system. COBOX draws its own TimeBox symbol in the menu bar. [Signed system volume](https://support.apple.com/guide/security/signed-system-volume-security-secd698747c9/web) protects these OS resources.
+
+Divoom’s original [product page](https://www.divoom-gz.com/product/timebox) mentions hardware and software updates. The [REvoom archive](https://divoom.2a03.party/fw/) reports USB flashing kits for the original TimeBox but does not publish them. Its [OTA archive](https://divoom.2a03.party/fw/versions.html) covers later models. A [historical FHEM discussion](https://forum.fhem.de/index.php?topic=81593.0) describes an older firmware tool. A compatible and recoverable custom firmware for changing the original unit's Bluetooth class has not been verified.
+
 ## Other projects and experiments
 
 - [MarcG046/timebox](https://github.com/MarcG046/timebox) includes scrolling text and Conway’s Game of Life. Sending successive frames can produce a ticker or a silent build-status light.

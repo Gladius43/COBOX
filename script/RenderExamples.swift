@@ -4,10 +4,10 @@ import SwiftUI
 // Static documentation only. None of the buttons, bindings or gestures can
 // trigger an app action. The preview executable has no application delegate.
 extension Controller {
-    func refresh() {}
     func retryConnection() {}
     func openBluetoothSettings() {}
     func setLoginEnabled(_ enabled: Bool) {}
+    func setAudioProtection(_ enabled: Bool) {}
     func openLoginSettings() {}
     func select(_ choice: Display) {}
     func dim(_ value: Int) {}
@@ -62,6 +62,37 @@ struct RenderExamples {
         .padding(18)
         .background(Color(red: 0.135, green: 0.17, blue: 0.21), in: RoundedRectangle(cornerRadius: 22))
         try write(strip, to: "docs/led.png")
+        let statusExamples = VStack(spacing: 10) {
+            statusRow(dark: false)
+            statusRow(dark: true)
+        }
+        try write(statusExamples, to: "docs/menu-status.png")
+    }
+
+    private static func statusRow(dark: Bool) -> some View {
+        let examples: [(TimeBoxConnectionState, String)] = [
+            (.connected, "Connected"), (.connecting, "Connecting"),
+            (.offline, "Offline"), (.paused, "Paused")
+        ]
+        return HStack(spacing: 12) {
+            ForEach(examples.indices, id: \.self) { index in
+                let (state, title) = examples[index]
+                VStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Image(nsImage: TimeBoxMenuIcon.image(for: state))
+                            .renderingMode(.template)
+                        Text("73%").monospacedDigit()
+                    }
+                    .font(.system(size: 14, weight: .medium))
+                    Text(title).font(.caption)
+                }
+                .frame(width: 90)
+            }
+        }
+        .foregroundStyle(dark ? Color.white : Color.black)
+        .padding(14)
+        .background(dark ? Color(white: 0.12) : Color(white: 0.96),
+                    in: RoundedRectangle(cornerRadius: 12))
     }
 
     // ImageRenderer can't draw AppKit-backed controls. Render only our synthetic

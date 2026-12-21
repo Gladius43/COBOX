@@ -1,19 +1,18 @@
-import SwiftUI
+import AppKit
 
 @main
-struct COBOXApp: App {
-    @NSApplicationDelegateAdaptor(Controller.self) var controller
-    var body: some Scene {
-        MenuBarExtra {
-            Panel(controller: controller)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: controller.paused ? "pause.circle" :
-                      (controller.connected ? "square.grid.3x3.fill" : "wifi.slash"))
-                Text(controller.barLabel).monospacedDigit()
-            }
-            .accessibilityLabel(T("COBOX. Weekly Codex quota remaining") + " " + controller.barLabel)
+struct COBOXApp {
+    @MainActor
+    static func main() {
+        let application = NSApplication.shared
+        application.setActivationPolicy(.accessory)
+        let controller = Controller()
+        application.delegate = controller
+
+        // NSApplication's delegate is weak. Keep the controller alive for
+        // the entire event loop, including every status item subscription.
+        withExtendedLifetime(controller) {
+            application.run()
         }
-        .menuBarExtraStyle(.window)
     }
 }

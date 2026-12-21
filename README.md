@@ -1,5 +1,7 @@
 # COBOX
 
+<img src="docs/app-icon.png" width="120" align="right" alt="COBOX app icon, inspired by the original red TimeBox speaker">
+
 **See your remaining weekly Codex allowance on the original Divoom TimeBox.** COBOX is a native macOS menu bar app for the 11 × 11 Bluetooth speaker. The same percentage stays in the menu bar while you switch the LEDs to a forecast, clock, room thermometer, focus timer or pixel drawing.
 
 <p align="center"><img src="docs/led.png" width="656" alt="Three 11 by 11 frames showing 73 percent remaining, rain and 8 degrees Celsius, and a yellow smile"></p>
@@ -17,6 +19,10 @@ The original TimeBox has 121 LEDs. Two large digits leave room for a bar at the 
 
 COBOX uses SwiftUI, AppKit and IOBluetooth. The Swift package has no third-party dependencies. The app runs in the menu bar, with no Dock icon. The interface follows the preferred macOS language, with English and Ukrainian translations.
 
+<p align="center"><img src="docs/menu-status.png" width="424" alt="Four TimeBox menu bar icons for connected, connecting, offline and paused states, in light and dark appearance"></p>
+
+The menu bar icon uses a small TimeBox silhouette with a lit matrix, three dots, a slash or pause bars to indicate the connection state. The percentage stays visible beside it.
+
 ## Build and run
 
 1. Pair the speaker in **System Settings → Bluetooth**. Connect **TimeBox-audio**.
@@ -29,7 +35,7 @@ swift test
 ./script/build_and_run.sh --verify
 ```
 
-3. If macOS asks for Bluetooth access, allow it for COBOX. Click the grid and percentage in the menu bar. Choose **Codex** for a continuous reading.
+3. If macOS asks for Bluetooth access, allow it for COBOX. Click the TimeBox icon and percentage in the menu bar. Choose **Codex** for a continuous reading.
 4. To keep the app, quit it from the menu and copy `dist/COBOX.app` to your Applications folder. Launch that copy. Keep only one instance running.
 
 The build script creates a locally signed bundle. After copying the app to Applications, enable **Open at login** in the menu to start COBOX automatically when you sign in to macOS. If macOS requests approval, use **Open Login Items** to allow COBOX. The toggle uses Apple's [ServiceManagement API](https://developer.apple.com/documentation/servicemanagement/smappservice). Use `./script/build_and_run.sh --build` to build without launching. Quit any installed copy before using the project run script.
@@ -57,11 +63,15 @@ COBOX remembers the selected mode, pause state, brightness and drawing across la
 
 ## Automatic reconnection
 
-Once the TimeBox is paired, COBOX attempts to open its serial Bluetooth connection at launch and after Mac wake. Failed attempts back off by 15, 30 and 60 seconds. An idle display is confirmed again every minute, so a silent connection failure can be detected. A successful connection restores the chosen mode.
+Once the TimeBox is paired, COBOX attempts to open its serial Bluetooth connection at launch and after Mac wake. Bluetooth discovery runs in the background. Failed attempts back off by 15, 30 and 60 seconds. An idle display is confirmed again every minute, so a silent connection failure can be detected. A successful connection restores the chosen mode.
 
 When the speaker remains unavailable for 12 seconds, a small dismissible guide appears. The same steps are available in the menu while TimeBox is offline. Use **Try again** to request an immediate attempt. For a fully powered-off speaker, turn it on first. COBOX releases the connection while display output is paused.
 
 <p align="center"><img src="docs/connection.png" width="382" alt="Offline connection guide with power and Bluetooth troubleshooting steps and retry button"></p>
+
+## Keep your usual sound output
+
+Bluetooth audio can cause macOS to choose TimeBox as the default output when it connects. **Keep sound off TimeBox** is enabled by default. COBOX observes the default sound output and system alert output via Core Audio, and restores your last available output if macOS selects TimeBox. It falls back to the Mac's built-in output if necessary. This also applies when display updates are paused. macOS may select TimeBox briefly before COBOX receives the route-change event. Protection needs COBOX running and the Mac awake. Turn the switch off if you want to select TimeBox as your speaker.
 
 ## Apple Weather for Kyiv
 
@@ -85,9 +95,9 @@ COBOX invokes [Apple’s Shortcuts CLI](https://support.apple.com/guide/shortcut
 
 ## Data and troubleshooting
 
-- **Quota**. COBOX uses [Codex App Server](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt) over private standard input and output. It requests `account/rateLimits/read` once a minute and when you press refresh. It selects the Codex window lasting 10,080 minutes in either slot. A five-hour window lasts 300 minutes. No chat turn is created.
+- **Quota**. COBOX uses [Codex App Server](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt) over private standard input and output. It requests `account/rateLimits/read` automatically once a minute. It selects the Codex window lasting 10,080 minutes in either slot. A five-hour window lasts 300 minutes. No chat turn is created.
 - **Dashes**. The expected window is missing, the returned reset time has passed, or a reading is stale. After three minutes without a successful quota refresh the number disappears. Check the CLI sign-in and network. For weather, check the shortcut’s name, permissions and output.
-- **Sound works but the display does not**. Make sure the original speaker is connected to the Mac and no other controller holds its serial channel. Allow Bluetooth for COBOX and press refresh. If two speakers share the same name, leave only the intended one connected.
+- **Sound works but the display does not**. Make sure the original speaker is connected to the Mac and no other controller holds its serial channel. Allow Bluetooth for COBOX and wait for the automatic retry. If two speakers share the same name, leave only the intended one connected.
 - **After sleep**. COBOX tries to restore the native clock on sleep and quit. It cannot update the speaker while the Mac sleeps or Bluetooth is disconnected. A disconnected display can retain its last frame.
 - **Language**. Choose COBOX under **System Settings → General → Language & Region → Applications**, then reopen it. The weather description comes from Shortcuts and may use its own locale.
 
@@ -95,6 +105,6 @@ See [the device notes](docs/timebox.md) for hardware, controls, packet layout an
 
 ## Development
 
-Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays and offline guidance. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
+Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state and audio output selection. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
 
 COBOX is an independent project. Divoom, Apple and OpenAI have not endorsed it. [MIT license](LICENSE).

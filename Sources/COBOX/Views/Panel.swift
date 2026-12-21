@@ -17,13 +17,13 @@ struct Panel: View {
     private var dashboard: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 7) {
-                Circle().fill(c.connected ? .green : .orange).frame(width: 8, height: 8)
+                let state = TimeBoxConnectionState(connected: c.connected, connecting: c.isConnecting, paused: c.paused)
+                Image(nsImage: TimeBoxMenuIcon.image(for: state))
+                    .renderingMode(.template)
+                    .foregroundStyle(c.paused ? .secondary : c.connected ? Color.green : Color.orange)
                 Text(T("COBOX")).font(.system(size: 13, weight: .bold, design: .rounded)).tracking(1.1)
                 Text(c.status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Spacer()
-                Button { c.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.plain).disabled(c.refreshing)
-                    .help(T("Refresh data and resend to TimeBox")).keyboardShortcut("r")
             }
             if !c.connected && !c.paused {
                 ConnectionHelp(controller: c)
@@ -112,6 +112,13 @@ struct Panel: View {
             Divider()
             WeatherRow(controller: c)
             Divider()
+            Toggle(isOn: Binding(get: { c.protectAudioOutput },
+                                 set: { c.setAudioProtection($0) })) {
+                Label(T("Keep sound off TimeBox"), systemImage: "speaker.slash")
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help(T("Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker."))
             LoginItemRow(controller: c)
             Divider()
             HStack {

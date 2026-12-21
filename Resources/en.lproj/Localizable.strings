@@ -3,7 +3,7 @@
 "11 × 11 drawing" = "11 × 11 drawing";
 "5 hours" = "5 hours";
 "5 hours · %d%% left" = "5 hours · %d%% left";
-"Add the COBOX Weather shortcut and allow it to fetch the forecast. Then click ↻." = "Add the COBOX Weather shortcut and allow it to fetch the forecast. Then click ↻.";
+"Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically." = "Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically.";
 "Allow COBOX in Login Items in System Settings." = "Allow COBOX in Login Items in System Settings.";
 "Apple Weather did not return a forecast for the next hour." = "Apple Weather did not return a forecast for the next hour.";
 "Back" = "Back";
@@ -43,6 +43,8 @@
 "Heart" = "Heart";
 "If another device is using TimeBox, disconnect it there. If needed, restart the speaker." = "If another device is using TimeBox, disconnect it there. If needed, restart the speaker.";
 "In System Settings → Bluetooth, connect TimeBox-audio." = "In System Settings → Bluetooth, connect TimeBox-audio.";
+"Keep sound off TimeBox" = "Keep sound off TimeBox";
+"Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker." = "Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker.";
 "Kyiv" = "Kyiv";
 "Kyiv · Forecast unavailable" = "Kyiv · Forecast unavailable";
 "Kyiv · Updating…" = "Kyiv · Updating…";
@@ -58,7 +60,6 @@
 "Pixel art" = "Pixel art";
 "Quit" = "Quit";
 "Rain" = "Rain";
-"Refresh data and resend to TimeBox" = "Refresh data and resend to TimeBox";
 "Resets on %@" = "Resets on %@";
 "Resume display" = "Resume display";
 "Room temp." = "Room temp.";

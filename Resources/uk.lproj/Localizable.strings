@@ -3,7 +3,7 @@
 "11 × 11 drawing" = "Малюнок 11 × 11";
 "5 hours" = "За 5 год";
 "5 hours · %d%% left" = "5 год · %d%% залишку";
-"Add the COBOX Weather shortcut and allow it to fetch the forecast. Then click ↻." = "Додайте команду COBOX Weather і дозвольте їй отримати прогноз. Потім натисніть ↻.";
+"Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically." = "Додайте команду COBOX Weather і дозвольте їй отримати прогноз. COBOX автоматично повторить спробу.";
 "Allow COBOX in Login Items in System Settings." = "Дозвольте COBOX у розділі об’єктів входу в Системних параметрах.";
 "Apple Weather did not return a forecast for the next hour." = "Apple не повернула прогноз на наступну годину.";
 "Back" = "Назад";
@@ -43,6 +43,8 @@
 "Heart" = "Серце";
 "If another device is using TimeBox, disconnect it there. If needed, restart the speaker." = "Якщо TimeBox зайнятий іншим пристроєм, від’єднайте його там. За потреби перезапустіть колонку.";
 "In System Settings → Bluetooth, connect TimeBox-audio." = "У Системних параметрах → Bluetooth під’єднайте TimeBox-audio.";
+"Keep sound off TimeBox" = "Залишати звук на іншому пристрої";
+"Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker." = "Зберігає вибрані аудіовиходи Mac для звуку й сповіщень. Вимкніть, щоб використовувати TimeBox як колонку.";
 "Kyiv" = "Київ";
 "Kyiv · Forecast unavailable" = "Київ · немає свіжих даних";
 "Kyiv · Updating…" = "Київ · оновлення…";
@@ -58,7 +60,6 @@
 "Pixel art" = "Малюнок";
 "Quit" = "Вийти";
 "Rain" = "Дощ";
-"Refresh data and resend to TimeBox" = "Оновити дані й повторити показ";
 "Resets on %@" = "Ліміт поновиться %@";
 "Resume display" = "Відновити показ";
 "Room temp." = "У кімнаті";

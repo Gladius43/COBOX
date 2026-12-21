@@ -20,6 +20,14 @@ final class BoxLink: NSObject, @preconcurrency IOBluetoothRFCOMMChannelDelegate 
     private var wire: NSData?
     private var offset = 0
 
+    private enum Discovery {
+        case found(IOBluetoothDevice, BluetoothRFCOMMChannelID)
+        case bluetoothOff, ambiguous, notPaired
+    }
+    private let discoveryQueue = DispatchQueue(label: "local.cobox.timebox.discovery", qos: .utility)
+    private var discoveryInProgress = false
+    private var discoveryGeneration = 0
+
     func show(_ command: [UInt8], force: Bool = false) {
         desired = command
         if force { confirmed = nil }
@@ -28,11 +36,8 @@ final class BoxLink: NSObject, @preconcurrency IOBluetoothRFCOMMChannelDelegate 
 
     func maintain(manual: Bool = false) {
         let now = ProcessInfo.processInfo.systemUptime
-        let bluetoothOff = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateOFF
         if channel != nil {
-            if bluetoothOff {
-                failed(T("Turn on Bluetooth on your Mac"))
-            } else if ready, channel?.isOpen() != true {
+            if ready, channel?.isOpen() != true {
                 failed(T("Lost connection to TimeBox"))
             } else if let deadline, now >= deadline {
                 failed(T("TimeBox is not responding"))
@@ -45,40 +50,64 @@ final class BoxLink: NSObject, @preconcurrency IOBluetoothRFCOMMChannelDelegate 
                 return
             }
         }
-        guard retry.canAttempt(at: now, manual: manual) else { return }
-        if bluetoothOff {
-            failed(T("Turn on Bluetooth on your Mac"))
-            return
-        }
+        guard !discoveryInProgress, retry.canAttempt(at: now, manual: manual) else { return }
+        discoveryInProgress = true
+        logger.notice("TimeBox discovery started, manual=\(manual, privacy: .public)")
+        let generation = discoveryGeneration
+        connecting?(true)
+        report?(T("Connecting to TimeBox…"), false)
 
+        // Bluetooth's synchronous discovery and initial service setup can take
+        // several seconds. Leave the main run loop available for audio routing,
+        // the offline guide, timers and delivery of Bluetooth callbacks.
+        discoveryQueue.async { [weak self] in
+            let result = Self.discover()
+            DispatchQueue.main.async { [weak self] in
+                self?.completeDiscovery(result, generation: generation)
+            }
+        }
+    }
+
+    private nonisolated static func discover() -> Discovery {
+        if IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateOFF {
+            return .bluetoothOff
+        }
         let boxes = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? [])
             .filter { $0.name?.lowercased() == "timebox-audio" }
         let connected = boxes.filter { $0.isConnected() }
         guard connected.count <= 1, boxes.count <= 1 || connected.count == 1 else {
-            failed(T("Select one TimeBox in Bluetooth settings"))
-            return
+            return .ambiguous
         }
         // Request the serial connection directly. The device may be paired but offline.
-        guard let device = connected.first ?? boxes.first else {
-            failed(T("Connect TimeBox-audio to your Mac"))
-            return
-        }
+        guard let device = connected.first ?? boxes.first else { return .notPaired }
         var port: BluetoothRFCOMMChannelID = 4
         if let service = device.getServiceRecord(for: IOBluetoothSDPUUID(uuid16: 0x1101)) {
             var value: BluetoothRFCOMMChannelID = 0
             if service.getRFCOMMChannelID(&value) == kIOReturnSuccess, value > 0 { port = value }
         }
-        connecting?(true)
-        report?(T("Connecting to TimeBox…"), false)
-        var handle: IOBluetoothRFCOMMChannel?
-        deadline = now + 15
-        let status = device.openRFCOMMChannelAsync(&handle, withChannelID: port, delegate: self)
-        guard status == kIOReturnSuccess, let handle else {
-            failed(T("TimeBox channel unavailable"))
-            return
+        return .found(device, port)
+    }
+
+    private func completeDiscovery(_ result: Discovery, generation: Int) {
+        discoveryInProgress = false
+        // A pause or sleep may have invalidated this attempt while it was running.
+        guard generation == discoveryGeneration else { return }
+        switch result {
+        case .bluetoothOff: failed(T("Turn on Bluetooth on your Mac"))
+        case .ambiguous: failed(T("Select one TimeBox in Bluetooth settings"))
+        case .notPaired: failed(T("Connect TimeBox-audio to your Mac"))
+        case let .found(device, port):
+            var handle: IOBluetoothRFCOMMChannel?
+            let status = device.openRFCOMMChannelAsync(&handle, withChannelID: port, delegate: self)
+            guard status == kIOReturnSuccess, let handle else {
+                failed(T("TimeBox channel unavailable"))
+                return
+            }
+            channel = handle
+            // Start the connection timeout only after the discovery has finished.
+            deadline = ProcessInfo.processInfo.systemUptime + 15
+            if handle.isOpen() { opened() }
         }
-        channel = handle
-        if handle.isOpen() { opened() }
     }
 
     private func failed(_ message: String) {
@@ -87,6 +116,7 @@ final class BoxLink: NSObject, @preconcurrency IOBluetoothRFCOMMChannelDelegate 
     }
 
     func close(_ message: String = T("Paused")) {
+        discoveryGeneration += 1
         retry.reset()
         disconnect(message)
     }

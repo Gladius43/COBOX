@@ -51,7 +51,7 @@ enum WeatherProvider {
         case shortcut, timeout, format, missingHour
         var errorDescription: String? {
             switch self {
-            case .shortcut: return T("Add the COBOX Weather shortcut and allow it to fetch the forecast. Then click ↻.")
+            case .shortcut: return T("Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically.")
             case .timeout: return T("The weather shortcut did not respond within 35 seconds. Check its permissions.")
             case .format: return T("Check the output format of the COBOX Weather shortcut.")
             case .missingHour: return T("Apple Weather did not return a forecast for the next hour.")

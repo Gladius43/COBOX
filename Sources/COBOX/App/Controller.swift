@@ -3,7 +3,9 @@ import OSLog
 
 @MainActor
 final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
+    private var statusBar: StatusBarController?
     private let link = BoxLink()
+    private let audioGuard = AudioOutputGuard()
     private let logger = Logger(subsystem: "local.cobox.timebox", category: "refresh")
     private let prefs = UserDefaults.standard
     private let connectionGuide = ConnectionGuideWindow()
@@ -24,6 +26,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var loginEnabled = false
     @Published private(set) var loginNeedsApproval = false
     @Published private(set) var loginError: String?
+    @Published private(set) var protectAudioOutput = true
     @Published private(set) var snapshot: QuotaSnapshot?
     @Published private(set) var quotaError: String?
     @Published private(set) var refreshing = false
@@ -69,6 +72,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         if let raw = prefs.array(forKey: "pixels") as? [Int], let p = Frame(saved: raw) { picture = p }
         weatherEnabled = prefs.bool(forKey: "weatherEnabled")
         paused = prefs.bool(forKey: "paused")
+        protectAudioOutput = prefs.object(forKey: "protectAudioOutput") as? Bool ?? true
+        audioGuard.setEnabled(protectAudioOutput)
         let session = SessionPreferences.load(from: prefs, at: Date(), weatherEnabled: weatherEnabled)
         mode = session.mode
         focusUntil = session.focusUntil
@@ -94,24 +99,28 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
-        tick()
+        statusBar = StatusBarController(controller: self)
+        DispatchQueue.main.async { [weak self] in self?.tick() }
         timer = Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         timer?.tolerance = 0.15
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
+        audioGuard.stop()
         weatherTask?.cancel()
         connectionGuide.hide()
         if !paused { link.restoreClock() }
     }
     @objc private func sleep() {
         asleep = true
+        audioGuard.stop()
         offlineNotice.reset()
         connectionGuide.hide()
         if !paused { link.restoreClock() }
     }
     @objc private func wake() {
+        audioGuard.setEnabled(protectAudioOutput)
         asleep = false
         nextQuota = .distantPast
         nextWeather = .distantPast
@@ -121,6 +130,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @objc private func tick() {
         guard !asleep else { return }
         now = Date()
+        audioGuard.refresh()
         if now >= nextLoginStatus { updateLoginStatus() }
         if now >= nextQuota { refreshQuota() }
         if weatherEnabled, now >= nextWeather, !loadingWeather { refreshWeather() }
@@ -157,6 +167,12 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         logger.notice("Login item status: \(LoginItem.status.rawValue, privacy: .public)")
     }
 
+    func setAudioProtection(_ enabled: Bool) {
+        protectAudioOutput = enabled
+        prefs.set(enabled, forKey: "protectAudioOutput")
+        audioGuard.setEnabled(enabled)
+    }
+
     func openLoginSettings() {
         LoginItem.openSettings()
     }
@@ -165,12 +181,6 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         loginEnabled = LoginItem.enabled
         loginNeedsApproval = LoginItem.needsApproval
         nextLoginStatus = Date().addingTimeInterval(10)
-    }
-
-    func refresh() {
-        refreshQuota()
-        refreshWeather()
-        retryConnection()
     }
 
     private func refreshQuota() {
