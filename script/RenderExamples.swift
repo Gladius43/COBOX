@@ -4,6 +4,10 @@ import SwiftUI
 // Static documentation only. None of the buttons, bindings or gestures can
 // trigger an app action. The preview executable has no application delegate.
 extension Controller {
+    func configure(_ value: CobySettings) {}
+    func pin(_ id: WorkItem.ID?) {}
+    func clearPace() {}
+    func preview(_ event: Signal, sound: Bool) {}
     func retryConnection() {}
     func openBluetoothSettings() {}
     func setLoginEnabled(_ enabled: Bool) {}
@@ -40,9 +44,19 @@ struct RenderExamples {
             fetchedAt: now)
         controller.weatherFetched = now
         controller.weather = weather
+        controller.settings.access = .names
+        var activity = Activity()
+        let chat = WorkItem(id: .init(origin: .chat, key: "sample", run: "one"), name: "Review project notes", started: now.addingTimeInterval(-400))
+        let task = WorkItem(id: .init(origin: .script, key: "demo", run: "two"), name: "Check spreadsheet", started: now.addingTimeInterval(-100), percent: 68)
+        _ = activity.update([chat,task], now: now)
+        controller.activity = activity
+        _ = controller.pace.record(controller.snapshot!.weekly!, at: now, active: 0)
         precondition(controller.barLabel == "73%" && controller.currentWeather?.celsius == 8)
 
         try writePanel(Panel(controller: controller), to: "docs/menu.png")
+        try writePanel(CobyPanel(controller: controller, back: {}).padding(16).frame(width: 372), to: "docs/coby.png")
+        try writePanel(CobyPanel(controller: controller, section: 1, back: {}).padding(16).frame(width: 372), to: "docs/events.png")
+        try writePanel(CobyPanel(controller: controller, section: 2, back: {}).padding(16).frame(width: 372), to: "docs/pace.png")
         controller.picture = .art(.heart)
         let editor = PaintView(controller: controller, back: {})
             .padding(16)
@@ -63,6 +77,13 @@ struct RenderExamples {
         .padding(18)
         .background(Color(red: 0.135, green: 0.17, blue: 0.21), in: RoundedRectangle(cornerRadius: 22))
         try write(strip, to: "docs/led.png")
+        let events = HStack(spacing: 16) {
+            PixelView(frame: .coby(.working, tick: 0), side: 132)
+            PixelView(frame: .signal(Notice(signal: .question), tick: 1), side: 132)
+            PixelView(frame: .number(68, color: 0xC8F, fraction: 0.68), side: 132)
+            PixelView(frame: .signal(Notice(signal: .success), tick: 1), side: 132)
+        }.padding(18).background(Color(white: 0.14), in: RoundedRectangle(cornerRadius: 22))
+        try write(events, to: "docs/signals.png")
         let statusExamples = VStack(spacing: 10) {
             statusRow(dark: false)
             statusRow(dark: true)

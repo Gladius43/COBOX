@@ -136,6 +136,10 @@ final class AudioOutputGuard {
         }
     }
 
+    func timeBoxOutput() -> AudioRouteDevice? {
+        AudioRoutePolicy.soundTarget(in: outputDevices())
+    }
+
     private func outputDevices() -> [AudioRouteDevice] {
         var address = Self.address(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0

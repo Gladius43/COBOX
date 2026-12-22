@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/led.png" width="656" alt="Three 11 by 11 frames showing 73 percent remaining, rain and 8 degrees Celsius, and a yellow smile"></p>
 
-The original TimeBox has 121 LEDs. Two large digits leave room for a bar at the bottom. When the allowance is full, all three digits of 100 fit. The bar is approximate. The number is the remaining percentage reported by Codex after subtracting usage.
+The original TimeBox has 121 LEDs. Two large digits leave room for two bars at the bottom. The first shows quota and the optional blue bar shows the time left until reset. When the allowance is full, all three digits of 100 fit. The bar is approximate. The number is the remaining percentage reported by Codex after subtracting usage.
 
 ## Compatibility
 
@@ -61,6 +61,50 @@ The build script creates a locally signed bundle. After copying the app to Appli
 
 COBOX remembers the selected mode, pause state, brightness and drawing across launches. Brightness affects custom frames. For native modes, hold the physical + or − button. Pausing output releases the Bluetooth channel and attempts to restore the clock. The menu can still refresh. Quitting stops updates.
 
+## Coby and parallel tasks
+
+<p align="center"><img src="docs/signals.png" width="668" alt="Coby working, a question, 68 percent task progress and a successful check"></p>
+
+Open **Coby & events → Tasks**. The main view keeps your weekly allowance visible. When a chat is active, Coby can appear for four seconds each minute on the weekly page. Choose **Show Coby continuously** for an animated companion. Coby can wave in the morning, blink while working, look tired at 5% or less, react to a rainy forecast, and fall asleep after ten minutes without observed work.
+
+<p align="center">
+  <img src="docs/coby.png" width="345" alt="Coby task picker with fictional chat and script names">
+  <img src="docs/events.png" width="345" alt="A question with display duration, sound tests and quiet hours">
+</p>
+
+1. **Local Codex chats** starts off on a fresh install. Choose **Status only** or **Status and names** to enable local desktop activity. Names are only displayed in the menu. Without a display name, the start time identifies the chat.
+2. With nothing pinned, the menu shows the active chat count. The blue envelope signals the last observed reply in a group. A reply chimes only if it took at least one minute. A question flashes an amber question mark. A failed task shows a red cross. A disappearing or interrupted task never earns a success mark.
+3. **Pin one task** by clicking its row. COBOX follows that run and suppresses interruptions from other runs. A chat shows the working robot. A script with measurable progress shows purple digits. Choose **Unpin**, switch display modes or wait for completion to resume the ordinary display. Pins are temporary and clear on restart. The focus timer has priority.
+4. Under **Events**, select each event to set its display, duration and sound. Chimes use a dedicated audio queue bound to a unique live Bluetooth TimeBox output. Missing or ambiguous devices are skipped. Start with **Test display** and **Test chime**. Default cue volume is 25%, with quiet hours from 22:00 to 08:00 in local time. Manual sound tests bypass quiet hours. Equal start and end hours silence automatic sounds all day.
+
+Activity support is experimental and depends on local desktop metadata. COBOX samples approximately every two seconds. A brief chat, delayed database write or change in the desktop schema may cause a missed signal. Question detection recognizes calls to `request_user_input` and `request_user_input_async`. It cannot tell whether you have answered, detect every approval dialog or identify a question written as ordinary text. The time-limited indication is a notification, not a live lock on the display. See [security and privacy](SECURITY.md).
+
+### Report real progress from a script
+
+Use the executable inside your installed app. Give each run a short, non-sensitive label. The following example reports 68%. Select **Check spreadsheet** in the Tasks list before finishing the run.
+
+```sh
+cobox="$HOME/Applications/COBOX.app/Contents/MacOS/COBOX"
+job="$("$cobox" task start "Check spreadsheet")"
+"$cobox" task update "$job" 680 1000
+```
+
+Send one terminal event once the work has finished.
+
+```sh
+"$cobox" task finish "$job"
+```
+
+Other endings are `task review "$job" 3` for three rows needing attention, `task fail "$job"` for a failure or `task cancel "$job"` to stop silently. A review count above 99 displays an exclamation mark alone. The script supplies both counts. A 100% reading does not imply validation passed. Send a progress update at least every 15 minutes to stay visible. Unpinned scripts stay silent.
+
+### Weekly pace
+
+<p align="center"><img src="docs/pace.png" width="345" alt="Daily budget and weekly time bar using fictional values"></p>
+
+**Coby & events → Pace** compares the weekly percentage with the fraction of the 168-hour window remaining. Each bar rounds down to whole LEDs and keeps one lit for a small positive value. A longer blue bar means usage has exceeded an even weekly share.
+
+The daily budget divides remaining percentage points by days until reset, with a minimum denominator of one day. The trend needs one hour of observed intervals and at least two percentage points of usage. The estimate of active hours needs 30 minutes of local chat activity and two points spent in active intervals. Parallel chats share one clock. Both estimates extrapolate observed consumption, which may include other devices or different workloads. Gaps longer than 150 seconds are excluded. A new weekly window clears the counters. Use **Clear estimates** to start again.
+
 ## Automatic reconnection
 
 Once the TimeBox is paired, COBOX attempts to open its serial Bluetooth connection at launch and after Mac wake. Bluetooth discovery runs in the background. Failed attempts back off by 15, 30 and 60 seconds. An idle display is confirmed again every minute, so a silent connection failure can be detected. A successful connection restores the chosen mode.
@@ -71,7 +115,7 @@ When the speaker remains unavailable for 12 seconds, a small dismissible guide a
 
 ## Keep your usual sound output
 
-Bluetooth audio can cause macOS to choose TimeBox as the default output when it connects. **Keep sound off TimeBox** is enabled by default. COBOX observes the default sound output and system alert output via Core Audio, and restores your last available output if macOS selects TimeBox. It falls back to the Mac's built-in output if necessary. This also applies when display updates are paused. macOS may select TimeBox briefly before COBOX receives the route-change event. Protection needs COBOX running and the Mac awake. Turn the switch off if you want to select TimeBox as your speaker.
+Bluetooth audio can cause macOS to choose TimeBox as the default output when it connects. **Keep Mac audio off TimeBox** is enabled by default. COBOX observes the default sound output and system alert output via Core Audio, and restores your last available output if macOS selects TimeBox. It falls back to the Mac's built-in output if necessary. This also applies when display updates are paused. macOS may select TimeBox briefly before COBOX receives the route-change event. Protection needs COBOX running and the Mac awake. Turn the switch off if you want to select TimeBox as your speaker.
 
 ## Apple Weather for Kyiv
 
@@ -105,6 +149,6 @@ See [the device notes](docs/timebox.md) for hardware, controls, packet layout an
 
 ## Development
 
-Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state, accessory battery reporting and audio output selection. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
+Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state, accessory battery reporting and audio output selection, task isolation, local metadata fixtures, quota pace, chimes and Coby frames. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
 
 COBOX is an independent project. Divoom, Apple and OpenAI have not endorsed it. [MIT license](LICENSE).

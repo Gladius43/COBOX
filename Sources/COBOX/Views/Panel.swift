@@ -3,11 +3,13 @@ import SwiftUI
 struct Panel: View {
     @ObservedObject var controller: Controller
     @State private var painting = false
+    @State private var showingCoby = false
     private var c: Controller { controller }
 
     var body: some View {
         Group {
             if painting { PaintView(controller: c) { painting = false } }
+            else if showingCoby { CobyPanel(controller: c) { showingCoby = false } }
             else { dashboard }
         }
         .padding(16)
@@ -53,11 +55,32 @@ struct Panel: View {
             if let error = c.quotaError {
                 Text(error).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
+            Button { showingCoby = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: c.activity.pin == nil ? "face.smiling" : "pin.fill")
+                        .foregroundStyle(Color.accentColor)
+                    Text(T("Coby & events")).fontWeight(.medium).layoutPriority(1)
+                    Spacer()
+                    Group {
+                        if let pin = c.activity.pinned { Text(verbatim: pin.label) }
+                        else if c.activityUnavailable { Text(T("Status unavailable")) }
+                        else if c.settings.access != .off {
+                            Text(String(format: T("Active chats · %d"), c.activity.chatCount))
+                        } else { Text(T("Settings")) }
+                    }.lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
             Divider()
             HStack {
                 Text(T("TimeBox display")).font(.headline)
                 Spacer()
-                if c.mode == .cycle { Text(c.page.name).font(.caption).foregroundStyle(.secondary) }
+                if let notice = c.notice { Text(notice.signal.title).font(.caption).foregroundStyle(.secondary) }
+                else if c.activity.pin != nil {
+                    Button(T("Unpin")) { c.pin(nil) }.controlSize(.small)
+                } else if c.mode == .cycle || c.mode == .coby {
+                    Text(c.page.name).font(.caption).foregroundStyle(.secondary)
+                }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                 ForEach([Display.weekly, .weather, .cycle, .clock, .room, .focus]) { item in
@@ -78,7 +101,10 @@ struct Panel: View {
                     }.buttonStyle(.plain).disabled(item == .weather && !c.weatherEnabled)
                 }
             }
-            if c.mode == .cycle {
+            if let pin = c.activity.pinned {
+                Text(pin.percent.map { String(format: T("Pinned task · %d%%"), $0) } ?? T("Pinned task · working"))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if c.mode == .cycle {
                 Text(c.currentWeather == nil
                      ? T("Showing Codex until the forecast is available")
                      : T("Every minute · 50 s of Codex and 10 s of weather"))
@@ -101,7 +127,7 @@ struct Panel: View {
             HStack {
                 Image(systemName: "sun.min")
                 Slider(value: Binding(get: { Double(c.brightness) }, set: { c.dim(Int($0)) }), in: 10...100, step: 5)
-                    .disabled(c.mode == .clock || c.mode == .room)
+                    .disabled(c.frame == nil)
                     .help(T("Brightness for drawings, weather, the timer and Codex"))
                 Image(systemName: "sun.max")
                 Spacer().frame(width: 6)
@@ -114,7 +140,7 @@ struct Panel: View {
             Divider()
             Toggle(isOn: Binding(get: { c.protectAudioOutput },
                                  set: { c.setAudioProtection($0) })) {
-                Label(T("Keep sound off TimeBox"), systemImage: "speaker.slash")
+                Label(T("Keep Mac audio off TimeBox"), systemImage: "speaker.slash")
             }
             .toggleStyle(.switch)
             .controlSize(.small)

@@ -1,7 +1,7 @@
 import Foundation
 
 enum Display: String, CaseIterable, Identifiable {
-    case weekly, weather, cycle, clock, room, focus, art, fiveHours
+    case weekly, weather, cycle, clock, room, focus, art, fiveHours, coby
     var id: Self { self }
 
     var name: String {
@@ -14,6 +14,7 @@ enum Display: String, CaseIterable, Identifiable {
         case .focus: return T("Timer")
         case .art: return T("Pixel art")
         case .fiveHours: return T("5 hours")
+        case .coby: return "Coby"
         }
     }
     var symbol: String {
@@ -26,6 +27,7 @@ enum Display: String, CaseIterable, Identifiable {
         case .focus: return "timer"
         case .art: return "paintpalette"
         case .fiveHours: return "hourglass"
+        case .coby: return "face.smiling"
         }
     }
 

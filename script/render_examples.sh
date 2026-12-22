@@ -10,6 +10,7 @@ trap 'rm -r "$tmp"' EXIT
 sed -e '/^    func applicationDidFinishLaunching/,$d' \
     -e 's/, NSApplicationDelegate,/,/' \
     -e '/private var statusBar:/d' -e '/private let link =/d' -e '/private let audioGuard =/d' -e '/private let prefs =/d' -e '/private let connectionGuide =/d' \
+    -e '/private let player =/d' \
     -e 's/@Published private(set)/@Published/' \
     -e 's/private var weatherFetched/var weatherFetched/' \
     Sources/COBOX/App/Controller.swift > "$tmp/Controller.swift"

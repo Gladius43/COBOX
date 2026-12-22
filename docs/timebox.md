@@ -19,7 +19,7 @@ These are device functions from [Divoom’s guide](https://www.divoom-gz.com/Art
 | FM | Select radio with the source button, hold Play to scan, then use the arrows for stations. A 3.5 mm lead in AUX IN can serve as an antenna. |
 | Audio | A short press on + or − changes the volume. Play also handles calls. AUX OUT can feed another speaker in AUX mode. |
 
-The original companion software also offered animations, equalizer effects, sleep sounds, progressive light and sound alarms, station presets, event icons and mini-games. COBOX implements the display controls listed in its README. It leaves alarms, audio routing, FM settings, voice recordings and firmware alone.
+The original companion software also offered animations, equalizer effects, sleep sounds, progressive light and sound alarms, station presets, event icons and mini-games. COBOX implements the display controls listed in its README. COBOX can protect the Mac’s normal audio routes and send its own event sounds to the Bluetooth speaker. It leaves alarms, FM settings, voice recordings and firmware alone.
 
 ## How the display link works
 

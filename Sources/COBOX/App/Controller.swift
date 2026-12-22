@@ -44,6 +44,41 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var paused = false
     private var weatherTask: Task<Void, Never>?
     private var paintTask: Task<Void, Never>?
+    private let player = ChimePlayer()
+    private var activityTask: Task<Void, Never>?
+    private var nextActivity = Date.distantPast
+    private var questionSince = Date()
+    private var previousTick = Date()
+    private var activeTime: TimeInterval = 0
+    private var lastWork = Date()
+    private var lastSound = Date.distantPast
+    private var timerFired = false
+    private var lastGreetingDay: Date?
+    private var greetingUntil = Date.distantPast
+    @Published private(set) var settings = CobySettings()
+    @Published private(set) var pace = QuotaPace()
+    @Published private(set) var activity = Activity()
+    @Published private(set) var activityUnavailable = false
+    @Published private(set) var questionsUnavailable = false
+    @Published private(set) var soundUnavailable = false
+    @Published private(set) var notice: Notice?
+    private var noticeUntil = Date.distantPast
+
+    var forecast: QuotaPace.Estimate? {
+        guard weekly != nil, pace.reset == snapshot?.weekly?.resetsAt else { return nil }
+        return pace.estimate(at: now)
+    }
+
+    private var robot: Frame {
+        let mood: Frame.Mood
+        if activity.pinned != nil || activity.chatCount > 0 { mood = .working }
+        else if now < greetingUntil { mood = .wave }
+        else if now.timeIntervalSince(lastWork) >= 600 { mood = .asleep }
+        else if let weekly, weekly <= 5 { mood = .tired }
+        else if currentWeather?.kind == .rain { mood = .rainy }
+        else { mood = .idle }
+        return .coby(mood, tick: Int(now.timeIntervalSince1970))
+    }
 
     var weekly: Int? { snapshot?.valid(snapshot?.weekly, at: now) }
     var short: Int? { snapshot?.valid(snapshot?.fiveHour, at: now) }
@@ -55,14 +90,26 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     var frame: Frame? {
+        let tick = Int(now.timeIntervalSince1970)
+        if let notice, now < noticeUntil { return .signal(notice, tick: tick) }
+        if let pin = activity.pinned {
+            if let value = pin.percent { return .number(value, color: 0xC8F, fraction: Double(value)/100) }
+            return robot
+        }
         switch page {
-        case .weekly: return .quota(weekly)
+        case .coby: return robot
+        case .weekly:
+            let phase = max(0, Int(now.timeIntervalSince(cycleStart))) % 60
+            if settings.character && (15..<19).contains(phase) &&
+                (activity.chatCount > 0 || (weekly ?? 100) <= 5) { return robot }
+            let time = settings.timeBar ? QuotaPace.fraction(until: snapshot?.weekly?.resetsAt, at: now) : nil
+            return .weekly(weekly, timeFraction: time)
         case .fiveHours: return .quota(short)
         case .art: return picture
         case .weather: return currentWeather.map(Frame.weather) ?? .unavailable
         case .focus:
             guard let seconds else { return .unavailable }
-            if seconds == 0 { return .art(.smile) }
+            if seconds == 0 { return .quota(weekly) }
             let number = seconds <= 60 ? seconds : (seconds + 59) / 60
             return .number(number, color: seconds <= 60 ? 0xFC3 : 0x83F,
                            fraction: Double(seconds) / Double(duration))
@@ -72,6 +119,14 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        if let data = prefs.data(forKey: "cobySettings"),
+           let saved = try? JSONDecoder().decode(CobySettings.self, from: data) { settings = saved }
+        if CommandLine.arguments.contains("--enable-chat-names") {
+            settings.access = .names
+            prefs.set(try? JSONEncoder().encode(settings), forKey: "cobySettings")
+        }
+        if let data = prefs.data(forKey: "quotaPace"),
+           let saved = try? JSONDecoder().decode(QuotaPace.self, from: data) { pace = saved }
         if let value = prefs.object(forKey: "brightness") as? Int { brightness = min(100, max(10,value)) }
         if let raw = prefs.array(forKey: "pixels") as? [Int], let p = Frame(saved: raw) { picture = p }
         weatherEnabled = prefs.bool(forKey: "weatherEnabled")
@@ -95,6 +150,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
                 self.offlineNotice.reset()
                 self.connectionGuide.hide()
             } else if previouslyConnected {
+                self.player.stop()
                 self.clearBattery()
             }
         }
@@ -116,6 +172,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
 
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
+        activityTask?.cancel()
+        player.stop()
         audioGuard.stop()
         clearBattery()
         weatherTask?.cancel()
@@ -124,6 +182,10 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     }
     @objc private func sleep() {
         asleep = true
+        player.stop()
+        notice = nil
+        activityTask?.cancel()
+        activityTask = nil
         audioGuard.stop()
         clearBattery()
         offlineNotice.reset()
@@ -135,23 +197,134 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         asleep = false
         nextQuota = .distantPast
         nextWeather = .distantPast
+        questionSince = Date()
+        nextActivity = .distantPast
+        previousTick = Date()
         tick()
     }
 
     @objc private func tick() {
         guard !asleep else { return }
         now = Date()
+        let elapsed = now.timeIntervalSince(previousTick)
+        if !activityUnavailable && activity.chatCount > 0 && (0...3).contains(elapsed) { activeTime += elapsed }
+        previousTick = now
+        if now >= nextActivity { refreshActivity() }
+        if now >= noticeUntil, notice != nil { notice = nil }
+        let calendar = Calendar.current
+        if (6..<11).contains(calendar.component(.hour, from: now)), lastGreetingDay != calendar.startOfDay(for: now) {
+            lastGreetingDay = calendar.startOfDay(for: now)
+            greetingUntil = now.addingTimeInterval(8)
+        }
         audioGuard.refresh()
         if connected, now >= nextBatteryCheck { refreshBattery() }
         if now >= nextLoginStatus { updateLoginStatus() }
         if now >= nextQuota { refreshQuota() }
         if weatherEnabled, now >= nextWeather, !loadingWeather { refreshWeather() }
-        if let until = focusUntil, now.timeIntervalSince(until) >= 12 { select(.weekly); return }
+        if let until = focusUntil, now >= until {
+            if !timerFired {
+                timerFired = true
+                if now.timeIntervalSince(until) < 5 { present(Notice(signal: .timer)) }
+            }
+            if notice == nil { select(.weekly); return }
+        }
         render()
         if !paused { link.maintain() }
         if offlineNotice.shouldPresent(at: now, connected: connected, paused: paused) {
             connectionGuide.show(controller: self)
             logger.notice("TimeBox offline guide presented")
+        }
+    }
+
+    func clearPace() {
+        pace = QuotaPace()
+        activeTime = 0
+        prefs.removeObject(forKey: "quotaPace")
+        if let weekly = snapshot?.weekly, self.weekly != nil {
+            _ = pace.record(weekly, at: now, active: 0)
+        }
+    }
+
+    func configure(_ value: CobySettings) {
+        let changed = settings.access != value.access
+        settings = value
+        prefs.set(try? JSONEncoder().encode(settings), forKey: "cobySettings")
+        if changed {
+            activityTask?.cancel()
+            activityTask = nil
+            activity = Activity()
+            activityUnavailable = false
+            questionsUnavailable = false
+            questionSince = Date()
+            nextActivity = .distantPast
+            notice = nil
+        }
+        render()
+    }
+
+    func pin(_ id: WorkItem.ID?) {
+        guard mode != .focus || id == nil else { return }
+        activity.select(id)
+        notice = nil
+        render(force: true)
+    }
+
+    func preview(_ event: Signal, sound: Bool) {
+        guard !paused, !asleep, connected else { return }
+        if sound {
+            play(event)
+        } else {
+            notice = Notice(signal: event, issues: 3)
+            noticeUntil = Date().addingTimeInterval(4)
+            render(force: true)
+        }
+    }
+
+    private func play(_ event: Signal) {
+        let played = player.play(event, volume: settings.volume, device: audioGuard.timeBoxOutput())
+        soundUnavailable = !played
+        if played { lastSound = Date() }
+        logger.notice("TimeBox chime started=\(played, privacy: .public)")
+    }
+
+    private func present(_ event: Notice) {
+        guard connected, !paused, !asleep, mode != .focus || event.signal == .timer else { return }
+        let options = settings[event.signal]
+        if let notice, now < noticeUntil, notice.signal.priority > event.signal.priority &&
+            !(notice.signal == .question && activity.chatCount == 0) { return }
+        if options.display {
+            notice = event
+            noticeUntil = now.addingTimeInterval(TimeInterval(options.duration))
+        }
+        if event.audible, options.sound, settings.volume > 0,
+           !settings.silent(hour: Calendar.current.component(.hour, from: now)),
+           now.timeIntervalSince(lastSound) >= 3 {
+            play(event.signal)
+        }
+    }
+
+    private func refreshActivity() {
+        guard activityTask == nil else { return }
+        let access = settings.access, previous = activity.chats, since = questionSince, date = now
+        nextActivity = date.addingTimeInterval(1.8)
+        activityTask = Task { [weak self] in
+            let (sample, jobs) = await Task.detached(priority: .utility) {
+                (LocalActivity.poll(access: access, previous: previous, since: since, now: date),
+                 TaskReporter().current(at: date))
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.activityTask = nil
+            let before = self.activity.chatCount
+            let changed = self.activityUnavailable != sample.unavailable
+            self.activityUnavailable = sample.unavailable
+            self.questionsUnavailable = sample.questionsUnavailable
+            let event = self.activity.update(sample.items + jobs, now: date)
+            if self.activity.chatCount > 0 || self.activity.pinned != nil { self.lastWork = date }
+            if changed || before != self.activity.chatCount {
+                self.logger.notice("Codex activity available=\(!sample.unavailable, privacy: .public) working=\(self.activity.chatCount > 0, privacy: .public)")
+            }
+            if let event { self.present(event) }
+            self.render()
         }
     }
 
@@ -229,6 +402,12 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
                 let result = try await QuotaProvider.read()
                 now = Date()
                 snapshot = result
+                if let weekly = result.weekly {
+                    let renewed = pace.record(weekly, at: now, active: activeTime)
+                    activeTime = 0
+                    prefs.set(try? JSONEncoder().encode(pace), forKey: "quotaPace")
+                    if renewed && activity.pin == nil { present(Notice(signal: .reset)) }
+                }
                 quotaError = result.weekly == nil ? T("Codex did not return a weekly limit.") : nil
                 if let reset = result.weekly?.resetsAt, reset > now {
                     nextQuota = min(nextQuota, reset.addingTimeInterval(1))
@@ -283,6 +462,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
 
     func select(_ choice: Display) {
         now = Date()
+        activity.select(nil)
+        notice = nil
         cycleStart = now
         mode = choice
         if mode != .focus { focusUntil = nil }
@@ -292,6 +473,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     func focus(_ minutes: Int) {
+        timerFired = false
         duration = minutes * 60
         focusUntil = Date().addingTimeInterval(Double(duration))
         select(.focus)
@@ -319,6 +501,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         prefs.set(paused, forKey: "paused")
         offlineNotice.reset()
         if paused {
+            player.stop()
+            notice = nil
             connectionGuide.hide()
             link.restoreClock()
             status = T("Display updates paused")
@@ -330,7 +514,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         let active = mode == .cycle ? Display.cyclePage(seconds: now.timeIntervalSince(cycleStart), weather: currentWeather != nil) : mode
         if page != active { page = active }
         guard !paused, !asleep else { return }
-        if page == .weekly && snapshot == nil && quotaError == nil { return }
+        if page == .weekly && snapshot == nil && quotaError == nil && notice == nil && activity.pinned == nil { return }
         if let frame {
             link.show(frame.dimmed(brightness).command, force: force)
         } else {

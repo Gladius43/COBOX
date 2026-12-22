@@ -48,6 +48,11 @@ struct AudioRouteDevice {
 }
 
 enum AudioRoutePolicy {
+    static func soundTarget(in devices: [AudioRouteDevice]) -> AudioRouteDevice? {
+        let outputs = devices.filter { $0.isTimeBox && $0.isEligible(for: .output) }
+        return outputs.count == 1 ? outputs.first : nil
+    }
+
     /// Prefer the last independently selected route, then the Mac's built-in speaker.
     /// If there is no eligible replacement, keep the current route.
     static func replacement(for route: AudioRoute, current: AudioRouteDevice,

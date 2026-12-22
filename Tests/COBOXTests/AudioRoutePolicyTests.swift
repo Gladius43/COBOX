@@ -9,6 +9,15 @@ final class AudioRoutePolicyTests: XCTestCase {
             alive: alive, canBeDefaultOutput: output, canBeDefaultSystemOutput: system)
     }
 
+    func testChimesNeverChooseAmbiguousMissingOrUnrelatedDevices() {
+        let speaker = device(1, "Speakers", .builtIn)
+        let input = device(2, "TimeBox-audio", .bluetooth, output: false)
+        let target = device(3, "TimeBox-audio", .bluetooth)
+        XCTAssertNil(AudioRoutePolicy.soundTarget(in: [speaker,input]))
+        XCTAssertNil(AudioRoutePolicy.soundTarget(in: [target, device(4,"TimeBox",.bluetooth)]))
+        XCTAssertEqual(AudioRoutePolicy.soundTarget(in: [speaker,input,target])?.id,3)
+    }
+
     func testOnlyExactBluetoothTimeBoxNamesAreProtected() {
         XCTAssertTrue(device(1, "TimeBox-audio", .bluetooth).isTimeBox)
         XCTAssertTrue(device(2, "TimeBox", .bluetooth).isTimeBox)
