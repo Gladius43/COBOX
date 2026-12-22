@@ -71,7 +71,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
 
     private var robot: Frame {
         let mood: Frame.Mood
-        if activity.pinned != nil || activity.chatCount > 0 { mood = .working }
+        if activity.working { mood = .working }
         else if now < greetingUntil { mood = .wave }
         else if now.timeIntervalSince(lastWork) >= 600 { mood = .asleep }
         else if let weekly, weekly <= 5 { mood = .tired }
@@ -84,6 +84,13 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     var short: Int? { snapshot?.valid(snapshot?.fiveHour, at: now) }
     var barLabel: String { weekly.map { "\($0)%" } ?? "–%" }
     var seconds: Int? { focusUntil.map { max(0, Int(ceil($0.timeIntervalSince(now)))) } }
+    var defaultAfterTimer: Display { activity.pinnedChatKey == nil ? .weekly : .cycle }
+    var displayedTask: WorkItem? {
+        guard mode != .focus else { return nil }
+        // Respect an explicit display choice without losing the selected chat.
+        if activity.pinnedChatKey != nil && mode != .cycle && mode != .coby { return nil }
+        return activity.pinned
+    }
     var currentWeather: Forecast? {
         guard let weather, now.timeIntervalSince(weatherFetched) < 1800 else { return nil }
         return weather.time == WeatherProvider.nextHour(after: now) ? weather : nil
@@ -92,7 +99,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     var frame: Frame? {
         let tick = Int(now.timeIntervalSince1970)
         if let notice, now < noticeUntil { return .signal(notice, tick: tick) }
-        if let pin = activity.pinned {
+        if let pin = displayedTask {
             if let value = pin.percent { return .number(value, color: 0xC8F, fraction: Double(value)/100) }
             return robot
         }
@@ -100,7 +107,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         case .coby: return robot
         case .weekly:
             let phase = max(0, Int(now.timeIntervalSince(cycleStart))) % 60
-            if settings.character && (15..<19).contains(phase) &&
+            if activity.pin == nil && settings.character && (15..<19).contains(phase) &&
                 (activity.chatCount > 0 || (weekly ?? 100) <= 5) { return robot }
             let time = settings.timeBar ? QuotaPace.fraction(until: snapshot?.weekly?.resetsAt, at: now) : nil
             return .weekly(weekly, timeFraction: time)
@@ -134,7 +141,9 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         protectAudioOutput = prefs.object(forKey: "protectAudioOutput") as? Bool ?? true
         prefs.removeObject(forKey: "batteryPowerPreference")
         audioGuard.setEnabled(protectAudioOutput)
-        let session = SessionPreferences.load(from: prefs, at: Date(), weatherEnabled: weatherEnabled)
+        activity = Activity.restored(from: prefs)
+        let session = SessionPreferences.load(from: prefs, at: Date(), weatherEnabled: weatherEnabled,
+                                              afterTimer: defaultAfterTimer)
         mode = session.mode
         focusUntil = session.focusUntil
         duration = session.duration
@@ -226,7 +235,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
                 timerFired = true
                 if now.timeIntervalSince(until) < 5 { present(Notice(signal: .timer)) }
             }
-            if notice == nil { select(.weekly); return }
+            if notice == nil { select(defaultAfterTimer); return }
         }
         render()
         if !paused { link.maintain() }
@@ -252,7 +261,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         if changed {
             activityTask?.cancel()
             activityTask = nil
-            activity = Activity()
+            activity = Activity.restored(from: prefs)
             activityUnavailable = false
             questionsUnavailable = false
             questionSince = Date()
@@ -263,8 +272,12 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     func pin(_ id: WorkItem.ID?) {
-        guard mode != .focus || id == nil else { return }
-        activity.select(id)
+        guard mode != .focus || id == nil, activity.select(id) else { return }
+        activity.savePin(to: prefs)
+        if activity.pinnedChatKey != nil {
+            select(.cycle)
+            return
+        }
         notice = nil
         render(force: true)
     }
@@ -291,7 +304,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         guard connected, !paused, !asleep, mode != .focus || event.signal == .timer else { return }
         let options = settings[event.signal]
         if let notice, now < noticeUntil, notice.signal.priority > event.signal.priority &&
-            !(notice.signal == .question && activity.chatCount == 0) { return }
+            !(notice.signal == .question && !activity.working) { return }
         if options.display {
             notice = event
             noticeUntil = now.addingTimeInterval(TimeInterval(options.duration))
@@ -306,10 +319,12 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     private func refreshActivity() {
         guard activityTask == nil else { return }
         let access = settings.access, previous = activity.chats, since = questionSince, date = now
+        let pinnedKey = activity.pinnedChatKey
         nextActivity = date.addingTimeInterval(1.8)
         activityTask = Task { [weak self] in
             let (sample, jobs) = await Task.detached(priority: .utility) {
-                (LocalActivity.poll(access: access, previous: previous, since: since, now: date),
+                (LocalActivity.poll(access: access, previous: previous, since: since, now: date,
+                                    pinnedChatKey: pinnedKey),
                  TaskReporter().current(at: date))
             }.value
             guard let self, !Task.isCancelled else { return }
@@ -318,8 +333,14 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
             let changed = self.activityUnavailable != sample.unavailable
             self.activityUnavailable = sample.unavailable
             self.questionsUnavailable = sample.questionsUnavailable
-            let event = self.activity.update(sample.items + jobs, now: date)
-            if self.activity.chatCount > 0 || self.activity.pinned != nil { self.lastWork = date }
+            let oldRun = self.activity.pinned?.id
+            let name = self.activity.pinnedChatKey == pinnedKey ? sample.idleName : nil
+            let event = self.activity.update(sample.items + jobs, now: date, idleName: name)
+            if self.activity.working { self.lastWork = date }
+            if self.mode != .focus, self.activity.pinnedChatKey != nil,
+               let run = self.activity.pinned?.id, oldRun != run {
+                self.notice = nil
+            }
             if changed || before != self.activity.chatCount {
                 self.logger.notice("Codex activity available=\(!sample.unavailable, privacy: .public) working=\(self.activity.chatCount > 0, privacy: .public)")
             }
@@ -406,7 +427,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
                     let renewed = pace.record(weekly, at: now, active: activeTime)
                     activeTime = 0
                     prefs.set(try? JSONEncoder().encode(pace), forKey: "quotaPace")
-                    if renewed && activity.pin == nil { present(Notice(signal: .reset)) }
+                    if renewed && activity.pinned == nil { present(Notice(signal: .reset)) }
                 }
                 quotaError = result.weekly == nil ? T("Codex did not return a weekly limit.") : nil
                 if let reset = result.weekly?.resetsAt, reset > now {
@@ -462,7 +483,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
 
     func select(_ choice: Display) {
         now = Date()
-        activity.select(nil)
+        activity.displayChanged()
         notice = nil
         cycleStart = now
         mode = choice

@@ -12,6 +12,39 @@ final class SessionPreferencesTests: XCTestCase {
         test(defaults)
     }
 
+    func testChatPinSurvivesRelaunchByThreadOnlyAndUnpinPersists() {
+        withPreferences { defaults in
+            let key = UUID().uuidString
+            var session = Activity()
+            let initial = WorkItem(id:.init(origin:.chat,key:key,run:"old"), name:"Private", started:now)
+            _ = session.update([initial],now:now)
+            session.select(initial.id)
+            session.savePin(to:defaults)
+            var restored = Activity.restored(from:defaults)
+            XCTAssertEqual(restored.pin,.chat(key))
+            XCTAssertEqual(restored.chatName,"")
+            XCTAssertFalse(restored.working)
+            let next = WorkItem(id:.init(origin:.chat,key:key,run:"new"),name:"Renamed",started:now)
+            XCTAssertNil(restored.update([next],now:now))
+            XCTAssertEqual(restored.pinned?.id,next.id)
+            restored.select(nil)
+            restored.savePin(to:defaults)
+            XCTAssertNil(Activity.restored(from:defaults).pin)
+            let script = WorkItem(id:.init(origin:.script,key:key,run:"script"),name:"Script",started:now)
+            _ = restored.update([script],now:now)
+            restored.select(script.id)
+            restored.savePin(to:defaults)
+            XCTAssertNil(Activity.restored(from:defaults).pin)
+        }
+    }
+
+    func testExpiredTimerWithPinnedChatReturnsToCycle() {
+        withPreferences { defaults in
+            SessionPreferences.save(mode:.focus,focusUntil:now,duration:300,to:defaults)
+            XCTAssertEqual(SessionPreferences.load(from:defaults,at:now,weatherEnabled:true,afterTimer:.cycle).mode,.cycle)
+        }
+    }
+
     func testRestoresLegacyDisplayModes() {
         withPreferences { defaults in
             XCTAssertEqual(SessionPreferences.load(from: defaults, at: now, weatherEnabled: true).mode, .cycle)

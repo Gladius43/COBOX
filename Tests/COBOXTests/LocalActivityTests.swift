@@ -52,6 +52,13 @@ final class LocalActivityTests: XCTestCase {
         var a = Activity()
         XCTAssertEqual(a.update(s.items,now:now)?.signal,.question)
         try write("sqlite/codex.db","DELETE FROM active_chat_turns;")
+        func idle(_ access: ChatAccess) -> LocalActivity {
+            LocalActivity.poll(access:access,previous:[],since:now,now:now,pinnedChatKey:key,home:home)
+        }
+        XCTAssertEqual(idle(.names).idleName, "Example")
+        XCTAssertTrue(idle(.names).items.isEmpty)
+        XCTAssertNil(idle(.counts).idleName)
+        XCTAssertNil(idle(.off).idleName)
         XCTAssertNil(a.update(sample(.names,previous:a.chats).items,now:now))
         try write("thread_history_1.sqlite","UPDATE thread_turns SET status='completed',completed_at=1900000000;")
         let done = sample(.names,previous:a.chats)

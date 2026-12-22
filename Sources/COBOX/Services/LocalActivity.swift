@@ -46,10 +46,12 @@ private final class LocalDB {
 
 struct LocalActivity: Sendable {
     var items: [WorkItem] = []
+    var idleName: String?
     var unavailable = false
     var questionsUnavailable = false
 
     static func poll(access: ChatAccess, previous: [WorkItem.ID], since: Date, now: Date,
+                     pinnedChatKey: String? = nil,
                      home: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")) -> Self {
         var result = Self()
         guard access != .off else { return result }
@@ -76,15 +78,21 @@ struct LocalActivity: Sendable {
                     for e in events { markers[e[0]] = Int64(e[1]) }
                 } catch { result.questionsUnavailable = true }
             }
-            for row in active {
-                let key = row[0]
-                guard UUID(uuidString: key) != nil else { continue }
-                // The display name is optional. Never fall back to a prompt, title or preview.
+            // Fetch a display name only for an active chat or the one explicitly pinned.
+            // Never fall back to a prompt, title or preview.
+            func displayName(_ key: String) throws -> String? {
                 let projection = access == .names ? "substr(name,1,72)" : "''"
-                guard let info = try state.rows("""
+                return try state.rows("""
                     SELECT \(projection) FROM threads WHERE id = ? AND archived = 0
                     AND agent_path IS NULL AND attached_thread_parent_id IS NULL
-                    """, [key]).first,
+                    """, [key]).first?.first?.components(separatedBy: .controlCharacters).joined(separator: " ")
+            }
+            if access == .names, let key = pinnedChatKey, !active.contains(where: { $0[0] == key }) {
+                result.idleName = try displayName(key)
+            }
+            for row in active {
+                let key = row[0]
+                guard UUID(uuidString: key) != nil, let name = try displayName(key),
                       let last = try history.rows("""
                     SELECT turn_id, started_at FROM thread_turns WHERE thread_id = ?
                     AND status = 'inProgress' AND completed_at IS NULL
@@ -93,7 +101,7 @@ struct LocalActivity: Sendable {
                       let epoch = Int64(last[1]), UUID(uuidString: last[0]) != nil else { continue }
                 let question = markers[key].flatMap { $0 >= epoch ? $0 : nil }
                 result.items.append(WorkItem(id: .init(origin: .chat, key: key, run: last[0]),
-                    name: info[0].components(separatedBy: .controlCharacters).joined(separator: " "),
+                    name: name,
                     started: Date(timeIntervalSince1970: Double(epoch)), question: question))
             }
             for id in previous where id.origin == .chat && !result.items.contains(where: { $0.id == id }) {

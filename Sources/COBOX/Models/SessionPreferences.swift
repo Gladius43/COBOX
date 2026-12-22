@@ -7,7 +7,7 @@ struct SessionPreferences {
     let duration: Int
 
     static func load(from defaults: UserDefaults, at date: Date,
-                     weatherEnabled: Bool) -> Self {
+                     weatherEnabled: Bool, afterTimer: Display = .weekly) -> Self {
         let savedMode = defaults.string(forKey: "mode").flatMap(Display.init(rawValue:)) ?? .cycle
 
         if savedMode == .focus {
@@ -19,7 +19,7 @@ struct SessionPreferences {
                 let deadline = min(until, date.addingTimeInterval(Double(duration)))
                 return Self(mode: .focus, focusUntil: deadline, duration: duration)
             }
-            return Self(mode: .weekly, focusUntil: nil, duration: 1500)
+            return Self(mode: afterTimer, focusUntil: nil, duration: 1500)
         }
 
         let mode = savedMode == .weather && !weatherEnabled ? .weekly : savedMode

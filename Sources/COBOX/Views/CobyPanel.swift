@@ -52,7 +52,7 @@ struct CobyPanel: View {
     private var tasks: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                PixelView(frame: .coby(c.activity.chatCount > 0 ? .working : .idle,
+                PixelView(frame: .coby(c.activity.working ? .working : .idle,
                                        tick: Int(c.now.timeIntervalSince1970)), side: 55)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Coby").font(.headline)
@@ -72,17 +72,35 @@ struct CobyPanel: View {
             if c.questionsUnavailable { Text(T("Question alerts unavailable")).foregroundStyle(.orange) }
             Divider()
             HStack {
-                Text(T("Pin one task")).font(.headline)
+                Text(c.activity.pinnedChatKey == nil ? T("Pin a chat or script") : T("Pinned chat")).font(.headline)
                 Spacer()
                 if c.activity.pin != nil { Button(T("Unpin")) { c.pin(nil) } }
             }
-            if c.mode == .focus { hint(T("Finish the timer before pinning a task.")) }
+            if c.activity.pinnedChatKey != nil {
+                HStack(spacing: 10) {
+                    Image(systemName: "pin.fill").foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !c.activity.chatName.isEmpty {
+                            Text(verbatim: c.activity.chatName).lineLimit(3)
+                        }
+                        if c.settings.access == .off { hint(T("Chat tracking is off")) }
+                        else if !c.activityUnavailable {
+                            hint(c.activity.working ? T("Working") : T("Waiting for the next task"))
+                        }
+                    }
+                    Spacer()
+                }.padding(10).background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                hint(T("This chat stays pinned across restarts. Unpin it to follow another chat or script."))
+                if c.settings.access != .off && !c.activityUnavailable {
+                    hint(String(format: T("Active chats · %d"), c.activity.chatCount))
+                }
+            } else if c.mode == .focus { hint(T("Finish the timer before pinning a task.")) }
             else if c.activity.items.isEmpty { hint(T("No active tasks. Scripts appear here after reporting progress.")) }
             else {
                 ScrollView {
                     VStack(spacing: 3) {
                         ForEach(c.activity.items) { item in
-                            let selected = item.id == c.activity.pin
+                            let selected = c.activity.pin?.matches(item.id) == true
                             Button { c.pin(selected ? nil : item.id) } label: {
                                 HStack(spacing: 9) {
                                     Image(systemName: item.id.origin == .chat ? "bubble.left" : "terminal")
@@ -101,7 +119,7 @@ struct CobyPanel: View {
                         }
                     }
                 }.frame(height: CGFloat(min(3, c.activity.items.count)) * 65)
-                hint(T("Only the pinned task controls the display. Purple digits show progress reported by a script."))
+                hint(T("Chats stay pinned until you unpin them. Scripts stay pinned for one run."))
             }
         }
     }

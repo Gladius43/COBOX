@@ -23,6 +23,8 @@
 "COBOX keeps trying and restores the selected mode when TimeBox reconnects." = "COBOX keeps trying and restores the selected mode when TimeBox reconnects.";
 "COBOX" = "COBOX";
 "COBOX. Weekly Codex quota remaining" = "COBOX. Weekly Codex quota remaining";
+"Chat tracking is off" = "Chat tracking is off";
+"Chats stay pinned until you unpin them. Scripts stay pinned for one run." = "Chats stay pinned until you unpin them. Scripts stay pinned for one run.";
 "Check the output format of the COBOX Weather shortcut." = "Check the output format of the COBOX Weather shortcut.";
 "Checked at %@" = "Checked at %@";
 "Clear estimates" = "Clear estimates";
@@ -77,14 +79,14 @@
 "Needs review" = "Needs review";
 "No active tasks. Scripts appear here after reporting progress." = "No active tasks. Scripts appear here after reporting progress.";
 "Off" = "Off";
-"Only the pinned task controls the display. Purple digits show progress reported by a script." = "Only the pinned task controls the display. Purple digits show progress reported by a script.";
 "Open Login Items" = "Open Login Items";
 "Open at login" = "Open at login";
 "Pace" = "Pace";
 "Partly cloudy" = "Partly cloudy";
 "Pause display" = "Pause display";
 "Paused" = "Paused";
-"Pin one task" = "Pin one task";
+"Pin a chat or script" = "Pin a chat or script";
+"Pinned chat" = "Pinned chat";
 "Pinned task · %d%%" = "Pinned task · %d%%";
 "Pinned task · working" = "Pinned task · working";
 "Pinned" = "Pinned";
@@ -122,6 +124,7 @@
 "The chime only plays for replies that took at least a minute." = "The chime only plays for replies that took at least a minute.";
 "The pace estimate needs an hour of readings and at least two points spent." = "The pace estimate needs an hour of readings and at least two points spent.";
 "The weather shortcut did not respond within 35 seconds. Check its permissions." = "The weather shortcut did not respond within 35 seconds. Check its permissions.";
+"This chat stays pinned across restarts. Unpin it to follow another chat or script." = "This chat stays pinned across restarts. Unpin it to follow another chat or script.";
 "This pace should last until reset." = "This pace should last until reset.";
 "Thunderstorm" = "Thunderstorm";
 "Time left · %d%%" = "Time left · %d%%";
@@ -149,9 +152,11 @@
 "Unpin" = "Unpin";
 "Until" = "Until";
 "Waiting for a weekly limit and reset time." = "Waiting for a weekly limit and reset time.";
+"Waiting for the next task" = "Waiting for the next task";
 "Wake or turn on TimeBox. Connect its USB power if the battery is low." = "Wake or turn on TimeBox. Connect its USB power if the battery is low.";
 "Weather" = "Weather";
 "Weekly allowance" = "Weekly allowance";
 "Weekly limit renewed" = "Weekly limit renewed";
 "Windy" = "Windy";
+"Working" = "Working";
 " Weather" = " Weather";

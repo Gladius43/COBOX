@@ -55,6 +55,22 @@ struct RenderExamples {
 
         try writePanel(Panel(controller: controller), to: "docs/menu.png")
         try writePanel(CobyPanel(controller: controller, back: {}).padding(16).frame(width: 372), to: "docs/coby.png")
+        let other = WorkItem(id: .init(origin: .chat, key: "other", run: "two"), name: "Other chat", started: now)
+        activity.select(chat.id)
+        _ = activity.update([other], now: now)
+        controller.activity = activity
+        precondition(controller.displayedTask == nil && !controller.activity.working)
+        let time = QuotaPace.fraction(until: controller.snapshot?.weekly?.resetsAt, at: now)
+        precondition(controller.frame == .weekly(73, timeFraction: time))
+        controller.page = .weather
+        precondition(controller.frame == .weather(weather))
+        try writePanel(CobyPanel(controller: controller, back: {}).padding(16).frame(width: 372), to: "docs/pinned-chat.png")
+        let resumed = WorkItem(id: .init(origin: .chat, key: chat.id.key, run: "three"), name: chat.name, started: now)
+        _ = activity.update([other,resumed], now: now)
+        controller.activity = activity
+        precondition(controller.displayedTask == resumed && controller.frame == .coby(.working, tick: Int(now.timeIntervalSince1970)))
+        controller.activity = Activity()
+        controller.page = .weekly
         try writePanel(CobyPanel(controller: controller, section: 1, back: {}).padding(16).frame(width: 372), to: "docs/events.png")
         try writePanel(CobyPanel(controller: controller, section: 2, back: {}).padding(16).frame(width: 372), to: "docs/pace.png")
         controller.picture = .art(.heart)

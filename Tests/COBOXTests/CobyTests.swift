@@ -28,6 +28,8 @@ final class CobyTests: XCTestCase {
         a.select(chat.id)
         XCTAssertNil(a.update([],now: now))
         XCTAssertNil(a.update([],now: now.addingTimeInterval(11)))
+        XCTAssertEqual(a.pin, .chat(chat.id.key))
+        XCTAssertTrue(a.select(nil))
         XCTAssertNil(a.pin)
     }
 
@@ -68,8 +70,64 @@ final class CobyTests: XCTestCase {
         a.select(first.id)
         first.phase = .finished
         XCTAssertEqual(a.update([first,second],now: now)?.signal,.reply)
-        XCTAssertNil(a.pin)
+        XCTAssertEqual(a.pin,.chat(first.id.key))
+        XCTAssertNil(a.pinned)
+        XCTAssertFalse(a.working)
         XCTAssertEqual(a.chatCount,1)
+    }
+
+    func testThreadSurvivesQuestionsGapsFailureAndNewTurns() {
+        var a = Activity()
+        var chat = item("main"), other = item("other")
+        _ = a.update([chat,other],now:now)
+        XCTAssertTrue(a.select(chat.id))
+        chat.question = 1
+        XCTAssertEqual(a.update([chat,other],now:now)?.signal,.question)
+        XCTAssertTrue(a.working)
+        other.question = 2
+        XCTAssertNil(a.update([other],now:now.addingTimeInterval(10)))
+        XCTAssertNil(a.update([other],now:now.addingTimeInterval(90)))
+        XCTAssertFalse(a.working)
+        XCTAssertEqual(a.pinnedLabel,chat.name)
+        XCTAssertFalse(a.select(other.id))
+        a.displayChanged()
+        XCTAssertEqual(a.pinnedChatKey,chat.id.key)
+        var next = WorkItem(id:.init(origin:.chat,key:chat.id.key,run:"next"), name:"Renamed",started:now)
+        XCTAssertNil(a.update([next,other],now:now.addingTimeInterval(91)))
+        XCTAssertEqual(a.pinned?.id,next.id)
+        XCTAssertEqual(a.pinnedLabel,"Renamed")
+        next.phase = .failed
+        XCTAssertEqual(a.update([next,other],now:now.addingTimeInterval(100))?.signal,.failed)
+        XCTAssertEqual(a.pin,.chat(chat.id.key))
+        XCTAssertNil(a.update([next,other],now:now.addingTimeInterval(101)))
+        other.phase = .finished
+        XCTAssertNil(a.update([other],now:now.addingTimeInterval(105)))
+        XCTAssertFalse(a.working)
+    }
+
+    func testOldReplyDoesNotCoverNewTurnAndScriptCannotBorrowChatPin() {
+        var a = Activity()
+        var first = item("main")
+        _ = a.update([first],now:now)
+        a.select(first.id)
+        first.phase = .finished
+        let next = WorkItem(id:.init(origin:.chat,key:"main",run:"new"),name:"Main",started:now)
+        XCTAssertNil(a.update([first,next],now:now))
+        XCTAssertEqual(a.pinned?.id,next.id)
+        var interrupted = next
+        interrupted.phase = .interrupted
+        let script = item("main",script:true)
+        XCTAssertNil(a.update([interrupted,script],now:now))
+        XCTAssertNil(a.pinned)
+        XCTAssertFalse(a.select(script.id))
+        XCTAssertTrue(a.select(nil))
+        XCTAssertTrue(a.select(script.id))
+        a.displayChanged()
+        XCTAssertNil(a.pin)
+        XCTAssertTrue(a.select(script.id))
+        _ = a.update([],now:now)
+        _ = a.update([],now:now.addingTimeInterval(11))
+        XCTAssertNil(a.pin)
     }
 
     func testEveryCobyFrameFitsAndPaletteIsDistinct() {

@@ -23,6 +23,8 @@
 "COBOX keeps trying and restores the selected mode when TimeBox reconnects." = "COBOX продовжить спроби й відновить обраний режим після підключення TimeBox.";
 "COBOX" = "COBOX";
 "COBOX. Weekly Codex quota remaining" = "COBOX. Залишок Codex за тиждень";
+"Chat tracking is off" = "Відстеження чатів вимкнено";
+"Chats stay pinned until you unpin them. Scripts stay pinned for one run." = "Чат залишається закріпленим, доки ви самі його не відкріпите. Скрипт закріплюється на один запуск.";
 "Check the output format of the COBOX Weather shortcut." = "Перевірте формат даних команди COBOX Weather.";
 "Checked at %@" = "Перевірено о %@";
 "Clear estimates" = "Очистити статистику";
@@ -77,14 +79,14 @@
 "Needs review" = "Потрібна перевірка";
 "No active tasks. Scripts appear here after reporting progress." = "Активних завдань немає. Скрипти з’являться, коли почнуть повідомляти про виконання.";
 "Off" = "Вимкнено";
-"Only the pinned task controls the display. Purple digits show progress reported by a script." = "На дисплеї лише закріплене завдання. Фіолетові цифри показують прогрес, який передав скрипт.";
 "Open Login Items" = "Відкрити об’єкти входу";
 "Open at login" = "Відкривати при вході в macOS";
 "Pace" = "Темп";
 "Partly cloudy" = "Мінлива хмарність";
 "Pause display" = "Призупинити показ";
 "Paused" = "Пауза";
-"Pin one task" = "Закріпити одне завдання";
+"Pin a chat or script" = "Закріпити чат або скрипт";
+"Pinned chat" = "Закріплений чат";
 "Pinned task · %d%%" = "Закріплене завдання · %d%%";
 "Pinned task · working" = "Закріплене завдання · у роботі";
 "Pinned" = "Закріплено";
@@ -122,6 +124,7 @@
 "The chime only plays for replies that took at least a minute." = "Сигнал лунає, лише якщо ви чекали на відповідь щонайменше хвилину.";
 "The pace estimate needs an hour of readings and at least two points spent." = "Для оцінки потрібна година спостережень і витрата щонайменше двох відсоткових пунктів.";
 "The weather shortcut did not respond within 35 seconds. Check its permissions." = "Команда погоди не відповіла за 35 с. Перевірте її дозволи.";
+"This chat stays pinned across restarts. Unpin it to follow another chat or script." = "Чат залишається закріпленим після перезапуску. Щоб вибрати інший чат або скрипт, спершу відкріпіть цей чат.";
 "This pace should last until reset." = "За такого темпу ліміту має вистачити до оновлення.";
 "Thunderstorm" = "Гроза";
 "Time left · %d%%" = "Залишок часу · %d%%";
@@ -149,9 +152,11 @@
 "Unpin" = "Відкріпити";
 "Until" = "До";
 "Waiting for a weekly limit and reset time." = "Очікуємо на тижневий ліміт і час оновлення.";
+"Waiting for the next task" = "Очікує на нове завдання";
 "Wake or turn on TimeBox. Connect its USB power if the battery is low." = "Розбудіть або ввімкніть TimeBox кнопкою живлення. Якщо акумулятор розрядився, під’єднайте USB-живлення.";
 "Weather" = "Погода";
 "Weekly allowance" = "Тижневий ліміт";
 "Weekly limit renewed" = "Тижневий ліміт оновлено";
 "Windy" = "Вітряно";
+"Working" = "У роботі";
 " Weather" = " Weather";

@@ -62,7 +62,7 @@ struct Panel: View {
                     Text(T("Coby & events")).fontWeight(.medium).layoutPriority(1)
                     Spacer()
                     Group {
-                        if let pin = c.activity.pinned { Text(verbatim: pin.label) }
+                        if let label = c.activity.pinnedLabel { Text(verbatim: label) }
                         else if c.activityUnavailable { Text(T("Status unavailable")) }
                         else if c.settings.access != .off {
                             Text(String(format: T("Active chats · %d"), c.activity.chatCount))
@@ -101,7 +101,7 @@ struct Panel: View {
                     }.buttonStyle(.plain).disabled(item == .weather && !c.weatherEnabled)
                 }
             }
-            if let pin = c.activity.pinned {
+            if let pin = c.displayedTask {
                 Text(pin.percent.map { String(format: T("Pinned task · %d%%"), $0) } ?? T("Pinned task · working"))
                     .font(.caption).foregroundStyle(.secondary)
             } else if c.mode == .cycle {
@@ -117,7 +117,7 @@ struct Panel: View {
                     ForEach([5,15,25,50], id: \.self) { m in
                         Button(String(format: T("%d min"), m)) { c.focus(m) }.controlSize(.small)
                     }
-                    Button { c.select(.weekly) } label: { Image(systemName: "stop.fill") }
+                    Button { c.select(c.defaultAfterTimer) } label: { Image(systemName: "stop.fill") }
                         .controlSize(.small).help(T("Stop timer"))
                 }
             } else if c.page == .room || c.page == .clock {

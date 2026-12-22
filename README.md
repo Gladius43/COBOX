@@ -65,7 +65,7 @@ COBOX remembers the selected mode, pause state, brightness and drawing across la
 
 <p align="center"><img src="docs/signals.png" width="668" alt="Coby working, a question, 68 percent task progress and a successful check"></p>
 
-Open **Coby & events → Tasks**. The main view keeps your weekly allowance visible. When a chat is active, Coby can appear for four seconds each minute on the weekly page. Choose **Show Coby continuously** for an animated companion. Coby can wave in the morning, blink while working, look tired at 5% or less, react to a rainy forecast, and fall asleep after ten minutes without observed work.
+Open **Coby & events → Tasks**. The main view keeps your weekly allowance visible. With nothing pinned and a chat active, Coby can appear for four seconds each minute on the weekly page. Choose **Show Coby continuously** for an animated companion. Coby can wave in the morning, blink while working, look tired at 5% or less, react to a rainy forecast, and fall asleep after ten minutes without observed work.
 
 <p align="center">
   <img src="docs/coby.png" width="345" alt="Coby task picker with fictional chat and script names">
@@ -74,10 +74,18 @@ Open **Coby & events → Tasks**. The main view keeps your weekly allowance visi
 
 1. **Local Codex chats** starts off on a fresh install. Choose **Status only** or **Status and names** to enable local desktop activity. Names are only displayed in the menu. Without a display name, the start time identifies the chat.
 2. With nothing pinned, the menu shows the active chat count. The blue envelope signals the last observed reply in a group. A reply chimes only if it took at least one minute. A question flashes an amber question mark. A failed task shows a red cross. A disappearing or interrupted task never earns a success mark.
-3. **Pin one task** by clicking its row. COBOX follows that run and suppresses interruptions from other runs. A chat shows the working robot. A script with measurable progress shows purple digits. Choose **Unpin**, switch display modes or wait for completion to resume the ordinary display. Pins are temporary and clear on restart. The focus timer has priority.
+3. **Pin a chat or script** by clicking an active row. A chat stays pinned until you choose **Unpin**, including after a reply, cancellation, restart or change of display mode. COBOX follows the next task in that same thread automatically. A script pin still covers one run and shows purple digits when the script reports progress. The focus timer has priority.
 4. Under **Events**, select each event to set its display, duration and sound. Chimes use a dedicated audio queue bound to a unique live Bluetooth TimeBox output. Missing or ambiguous devices are skipped. Start with **Test display** and **Test chime**. Default cue volume is 25%, with quiet hours from 22:00 to 08:00 in local time. Manual sound tests bypass quiet hours. Equal start and end hours silence automatic sounds all day.
 
 Activity support is experimental and depends on local desktop metadata. COBOX samples approximately every two seconds. A brief chat, delayed database write or change in the desktop schema may cause a missed signal. Question detection recognizes calls to `request_user_input` and `request_user_input_async`. It cannot tell whether you have answered, detect every approval dialog or identify a question written as ordinary text. The time-limited indication is a notification, not a live lock on the display. See [security and privacy](SECURITY.md).
+
+### Following one chat across tasks
+
+<p align="center"><img src="docs/pinned-chat.png" width="345" alt="The pinned chat waiting for a new task while a different chat is active"></p>
+
+Pinning a chat selects **Cycle**. While the selected chat works, Coby appears. Between tasks the display alternates between 50 seconds of weekly allowance and 10 seconds of weather. Without a fresh forecast the allowance remains visible. Other chats can keep running without triggering the robot, sounds or completion alerts. You can still choose a different display mode. Select **Cycle** to return to this behavior.
+
+The pinned chat remains visible under **Coby & events → Tasks**, even while idle. Choose **Unpin** to follow a different chat or script. COBOX 2.0 only kept the current run in memory. Select your main chat once after upgrading to 2.1.
 
 ### Report real progress from a script
 
