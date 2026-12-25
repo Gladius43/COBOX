@@ -4,9 +4,37 @@ import XCTest
 final class AudioRoutePolicyTests: XCTestCase {
     private func device(_ id: UInt32, _ name: String, _ transport: AudioRouteDevice.Transport,
                         uid: String? = nil, alive: Bool = true,
+                        input: Bool = false, source: UInt32? = nil,
                         output: Bool = true, system: Bool = true) -> AudioRouteDevice {
         AudioRouteDevice(id: id, uid: uid ?? "test-\(id)", name: name, transport: transport,
-            alive: alive, canBeDefaultOutput: output, canBeDefaultSystemOutput: system)
+            alive: alive, canBeDefaultInput: input, inputSource: source,
+            canBeDefaultOutput: output, canBeDefaultSystemOutput: system)
+    }
+
+    func testInputUsesOnlyAnEligibleInternalMic() {
+        let box = device(1, "TimeBox-audio", .bluetooth, input: true)
+        let usb = device(2, "USB mic", .other, input: true)
+        let line = device(3, "Line input", .builtIn, input: true, source: 0x6C696E65)
+        let speaker = device(4, "Speakers", .builtIn, source: 0x696D6963)
+        let gone = device(5, "Disconnected", .builtIn, alive: false, input: true, source: 0x696D6963)
+        let mic = device(6, "Мікрофон MacBook Pro", .builtIn, input: true, source: 0x696D6963, output: false)
+        let others = [box,usb,line,speaker,gone]
+        XCTAssertNil(AudioRoutePolicy.replacement(for: .input, current: box, rememberedUID: usb.uid, available: others))
+        for current in [box,usb,line] {
+            XCTAssertEqual(AudioRoutePolicy.replacement(for: .input, current: current,
+                rememberedUID: usb.uid, available: others + [mic])?.id, mic.id)
+        }
+        XCTAssertNil(AudioRoutePolicy.replacement(for: .input, current: mic, rememberedUID: nil, available: others))
+        XCTAssertNil(AudioRoute.input.preferenceKey)
+    }
+
+    func testBuiltInUIDFallbackCannotOverrideAnExternalSource() {
+        let uid = "BuiltInMicrophoneDevice"
+        XCTAssertTrue(device(1,"Mic",.builtIn,uid:uid,input:true).isBuiltInMicrophone)
+        XCTAssertFalse(device(2,"Mic",.builtIn,uid:uid,input:true,source:0x656D6963).isBuiltInMicrophone)
+        XCTAssertFalse(device(3,"Mic",.bluetooth,uid:uid,input:true,source:0x696D6963).isBuiltInMicrophone)
+        XCTAssertFalse(device(4,"Mic",.unknown,uid:uid,input:true).isBuiltInMicrophone)
+        XCTAssertFalse(device(5,"Mic",.builtIn,uid:"",input:true,source:0x696D6963).isBuiltInMicrophone)
     }
 
     func testChimesNeverChooseAmbiguousMissingOrUnrelatedDevices() {

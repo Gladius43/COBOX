@@ -5,7 +5,7 @@ import OSLog
 final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     private var statusBar: StatusBarController?
     private let link = BoxLink()
-    private let audioGuard = AudioOutputGuard()
+    private let audioGuard = AudioRouteGuard()
     private let logger = Logger(subsystem: "local.cobox.timebox", category: "refresh")
     private let prefs = UserDefaults.standard
     private let connectionGuide = ConnectionGuideWindow()
@@ -30,6 +30,7 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var loginNeedsApproval = false
     @Published private(set) var loginError: String?
     @Published private(set) var protectAudioOutput = true
+    @Published private(set) var keepBuiltInMicrophone = true
     @Published private(set) var batterySnapshot: BatterySnapshot = .unknown
     @Published private(set) var snapshot: QuotaSnapshot?
     @Published private(set) var quotaError: String?
@@ -139,8 +140,9 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         weatherEnabled = prefs.bool(forKey: "weatherEnabled")
         paused = prefs.bool(forKey: "paused")
         protectAudioOutput = prefs.object(forKey: "protectAudioOutput") as? Bool ?? true
+        keepBuiltInMicrophone = prefs.object(forKey: "keepBuiltInMicrophone") as? Bool ?? true
         prefs.removeObject(forKey: "batteryPowerPreference")
-        audioGuard.setEnabled(protectAudioOutput)
+        configureAudio()
         activity = Activity.restored(from: prefs)
         let session = SessionPreferences.load(from: prefs, at: Date(), weatherEnabled: weatherEnabled,
                                               afterTimer: defaultAfterTimer)
@@ -202,8 +204,8 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
         if !paused { link.restoreClock() }
     }
     @objc private func wake() {
-        audioGuard.setEnabled(protectAudioOutput)
         asleep = false
+        configureAudio()
         nextQuota = .distantPast
         nextWeather = .distantPast
         questionSince = Date()
@@ -400,7 +402,18 @@ final class Controller: NSObject, NSApplicationDelegate, ObservableObject {
     func setAudioProtection(_ enabled: Bool) {
         protectAudioOutput = enabled
         prefs.set(enabled, forKey: "protectAudioOutput")
-        audioGuard.setEnabled(enabled)
+        configureAudio()
+    }
+
+    func setMicrophoneProtection(_ enabled: Bool) {
+        keepBuiltInMicrophone = enabled
+        prefs.set(enabled, forKey: "keepBuiltInMicrophone")
+        configureAudio()
+    }
+
+    private func configureAudio() {
+        guard !asleep else { return }
+        audioGuard.configure(outputs: protectAudioOutput, microphone: keepBuiltInMicrophone)
     }
 
     func openLoginSettings() {

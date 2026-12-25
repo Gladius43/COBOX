@@ -12,6 +12,7 @@ extension Controller {
     func openBluetoothSettings() {}
     func setLoginEnabled(_ enabled: Bool) {}
     func setAudioProtection(_ enabled: Bool) {}
+    func setMicrophoneProtection(_ enabled: Bool) {}
     func openLoginSettings() {}
     func select(_ choice: Display) {}
     func dim(_ value: Int) {}

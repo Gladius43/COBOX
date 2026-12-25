@@ -11,6 +11,7 @@
 "Add the COBOX Weather shortcut and allow it to fetch the forecast. COBOX will retry automatically." = "Додайте команду COBOX Weather і дозвольте їй отримати прогноз. COBOX автоматично повторить спробу.";
 "All events" = "Усі події";
 "Allow COBOX in Login Items in System Settings." = "Дозвольте COBOX у розділі об’єктів входу в Системних параметрах.";
+"Always use the built-in microphone" = "Завжди вбудований мікрофон Mac";
 "Apple Weather did not return a forecast for the next hour." = "Apple не повернула прогноз на наступну годину.";
 "At this pace you may run out before reset." = "За такого темпу ліміт може вичерпатися до оновлення.";
 "Automatic chimes follow quiet hours. Testing plays a sound immediately on TimeBox only." = "У тихі години автоматичних сигналів немає. Перевірка звуку одразу відтворює сигнал на TimeBox.";
@@ -67,6 +68,7 @@
 "If the blue bar is longer than the limit bar, you have used more than an even weekly share." = "Якщо синя смуга довша за смугу ліміту, ви витрачаєте ліміт швидше за рівномірний тижневий темп.";
 "In System Settings → Bluetooth, connect TimeBox-audio." = "У Системних параметрах → Bluetooth під’єднайте TimeBox-audio.";
 "Keep Mac audio off TimeBox" = "Залишати звук Mac на іншому пристрої";
+"Keep the Mac’s built-in microphone as the default input. Turn this off to select a different microphone." = "COBOX повертає вбудований мікрофон Mac як основний. Щоб вибрати інший мікрофон, вимкніть цю опцію.";
 "Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker." = "Зберігає вибрані аудіовиходи Mac для звуку й сповіщень. Вимкніть, щоб використовувати TimeBox як колонку.";
 "Kyiv · Forecast unavailable" = "Київ · немає свіжих даних";
 "Kyiv · Updating…" = "Київ · оновлення…";

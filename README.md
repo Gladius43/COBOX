@@ -121,9 +121,14 @@ When the speaker remains unavailable for 12 seconds, a small dismissible guide a
 
 <p align="center"><img src="docs/connection.png" width="382" alt="Offline connection guide with power and Bluetooth troubleshooting steps and retry button"></p>
 
-## Keep your usual sound output
+## Microphone and sound output
 
-Bluetooth audio can cause macOS to choose TimeBox as the default output when it connects. **Keep Mac audio off TimeBox** is enabled by default. COBOX observes the default sound output and system alert output via Core Audio, and restores your last available output if macOS selects TimeBox. It falls back to the Mac's built-in output if necessary. This also applies when display updates are paused. macOS may select TimeBox briefly before COBOX receives the route-change event. Protection needs COBOX running and the Mac awake. Turn the switch off if you want to select TimeBox as your speaker.
+Both switches are on by default and work independently.
+
+* **Always use the built-in microphone** restores the Mac’s internal microphone whenever the system input changes, including after Bluetooth reconnects and manual changes. Turn this off before choosing a USB or headset microphone as the system default. If COBOX cannot identify an available internal microphone, it leaves the input alone. Apps with their own microphone selection keep that setting. COBOX never records audio.
+* **Keep Mac audio off TimeBox** restores your last available output for sound and alerts if macOS selects TimeBox. It falls back to the Mac’s built-in output when needed. Turn this off to use TimeBox as a speaker while keeping the Mac microphone.
+
+Protection runs while COBOX is open and the Mac is awake, even when display updates are paused. COBOX checks the defaults at launch and wake, listens for Core Audio changes and checks again every few seconds. A brief switch can occur before COBOX restores the default.
 
 ## Apple Weather for Kyiv
 
@@ -157,6 +162,6 @@ See [the device notes](docs/timebox.md) for hardware, controls, packet layout an
 
 ## Development
 
-Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state, accessory battery reporting and audio output selection, task isolation, local metadata fixtures, quota pace, chimes and Coby frames. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
+Run `swift test` for offline fixtures. The tests cover RGB444 packing, escape sequences, checksums, observed response formats, all quota percentages, reset handling, language resources, hourly weather parsing, session restoration, reconnection delays, offline guidance, icon state, accessory battery reporting, microphone and output restoration, task isolation, local metadata fixtures, quota pace, chimes and Coby frames. Run `./script/render_examples.sh` on macOS to regenerate the English pictures from sample data without connecting to the speaker or requesting account information.
 
 COBOX is an independent project. Divoom, Apple and OpenAI have not endorsed it. [MIT license](LICENSE).

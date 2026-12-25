@@ -145,6 +145,13 @@ struct Panel: View {
             .toggleStyle(.switch)
             .controlSize(.small)
             .help(T("Keep your Mac’s selected sound and alert outputs. Turn this off to use TimeBox as a speaker."))
+            Toggle(isOn: Binding(get: { c.keepBuiltInMicrophone },
+                                 set: { c.setMicrophoneProtection($0) })) {
+                Label(T("Always use the built-in microphone"), systemImage: "mic")
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help(T("Keep the Mac’s built-in microphone as the default input. Turn this off to select a different microphone."))
             LoginItemRow(controller: c)
             if c.connected {
                 BatteryRow(controller: c)
